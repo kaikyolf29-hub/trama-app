@@ -1,7 +1,8 @@
 # Pedidos para o Codex (o que só a pessoa dona do projeto pode fazer)
 
-Estado em 28 nov 2026, 12h UTC. A **Parte A** pode ser feita já. A **Parte B** só depois do merge
-dos PRs indicados (o Claude Code avisa). Nenhum segredo vai para chat, issue, PR, commit ou log.
+Estado em 28 nov 2026 (fim do dia). As **Partes A e B** podem ser feitas já: os PRs de que a
+Parte B dependia (#43 e #45) entraram na `main`. Nenhum segredo vai para chat, issue, PR, commit
+ou log.
 
 ## Parte A — já pode fazer
 
@@ -72,25 +73,48 @@ Google pediu e você não conseguiu fazer.
    `supabase/templates/email_change.html` e use o assunto `Confirme o novo e-mail do Trama`.
 2. Sign In / Providers → Email: deixe **Secure email change** ligado.
 
-## Parte B — depois do merge dos PRs (o Claude Code avisa quando)
+## Parte B — e-mails de Estudos e conector MCP
 
-### Depois do PR #43 (resumo semanal e lembrete de revisão)
+Codex, preciso que você ligue os e-mails de Estudos e o conector MCP do Trama (repositório
+kaikyolf29-hub/trama-app). Tudo em planos grátis. Não cole nenhum segredo em chat, issue, PR,
+commit ou log: cada valor vai direto para o painel indicado.
 
-No Worker `trama-api` (Cloudflare → Workers e Pages → trama-api → Configurações → Variáveis e
-segredos):
+### 1. Supabase: a migration dos e-mails (antes dos segredos)
+
+Aplique `supabase/migrations/20261128065500_emails_estudos.sql` no projeto `trama`
+(`jebksiyftodpbvhndoqf`) com a CLI do Supabase, na raiz do repositório, para a versão ficar
+registrada com o mesmo número do arquivo:
+
+```bash
+supabase login
+supabase link --project-ref jebksiyftodpbvhndoqf
+supabase db push
+```
+
+O `link` pede a senha do banco (Project Settings → Database; se ninguém souber, redefina lá). O
+`db push` deve listar só essa migration; se listar outras, pare e me diga quais. Depois:
+
+1. No SQL Editor, rode o conteúdo de `supabase/tests/emails_estudos_rls.sql`: tem de terminar sem
+   erro (ele desfaz tudo no fim).
+2. Abra Advisors → Security Advisor e me diga os avisos novos (nome e função), se houver.
+
+### 2. Cloudflare, Worker `trama-api` (Workers e Pages → trama-api → Configurações → Variáveis e segredos)
 
 - Segredo `SUPABASE_SECRET_KEY`: a chave secreta do Supabase (painel do Supabase → Project
   Settings → API Keys → Secret key, `sb_secret_...`). Ela só é usada na tarefa agendada dos
   e-mails e no link de descadastro, por funções do banco liberadas para ela.
 - Variável (texto) `API_URL`: `https://trama-api.trama-kaiky.workers.dev`.
 
-### Depois do PR #45 (conector MCP)
+### 3. Conector MCP
 
 1. Cloudflare → Workers e Pages → KV: crie o namespace `trama-mcp-oauth` e copie o id.
 2. GitHub → Settings → Secrets and variables → Actions → aba Variables: crie
    `MCP_KV_NAMESPACE_ID` com esse id.
-3. Depois do primeiro deploy do Worker `trama-mcp`, crie nele o segredo `MCP_ENCRYPTION_KEY`
-   (gere com `openssl rand -base64 32` e cole direto no campo, sem mostrar nem salvar).
+3. Em Actions, rode de novo o último "Deploy" da `main` e confirme que o passo "Publicar o
+   conector MCP" rodou (e não foi pulado).
+4. No Worker `trama-mcp` que apareceu, crie o segredo `MCP_ENCRYPTION_KEY` (gere com
+   `openssl rand -base64 32` e cole direto no campo, sem mostrar nem salvar).
+5. Abra https://trama-mcp.trama-kaiky.workers.dev/health: tem de responder `{"ok":true,...}`.
 
-Responda com o que foi criado (nomes, sem valores) e qualquer coisa que um painel pediu e você
-não conseguiu fazer.
+Responda com o que foi criado (nomes, sem valores), a saída do `supabase db push` (sem a senha),
+o resultado do deploy e qualquer coisa que um painel pediu e você não conseguiu fazer.
