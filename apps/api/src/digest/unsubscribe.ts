@@ -61,7 +61,14 @@ export function unsubscribeUrl(apiUrl: string, token: string): string {
 
 const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${String(c.charCodeAt(0))};`);
 
-function page(title: string, message: string, link?: { href: string; label: string }): string {
+interface PageAction {
+  /** Um link (as Configurações) ou um botão que manda `POST` para o mesmo endereço. */
+  kind: 'link' | 'post';
+  href: string;
+  label: string;
+}
+
+function page(title: string, message: string, action?: PageAction): string {
   return `<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -76,20 +83,43 @@ function page(title: string, message: string, link?: { href: string; label: stri
     border-radius: 12px; padding: 32px 28px; }
   h1 { margin: 0 0 12px; font-family: ${fonts.serif}; font-size: 24px; font-weight: 600; color: ${colors.textStrong}; }
   p { margin: 0 0 16px; font-size: 15px; line-height: 24px; }
-  a { display: inline-block; background: ${colors.textStrong}; color: ${colors.brandInk}; border-radius: 8px;
-    padding: 12px 20px; font-size: 15px; font-weight: 600; text-decoration: none; }
-  a:focus-visible { outline: 2px solid ${colors.selection}; outline-offset: 2px; }
+  form { margin: 0; }
+  a, button { display: inline-block; background: ${colors.textStrong}; color: ${colors.brandInk}; border: 0;
+    border-radius: 8px; padding: 12px 20px; font: inherit; font-size: 15px; font-weight: 600;
+    text-decoration: none; cursor: pointer; }
+  a:focus-visible, button:focus-visible { outline: 2px solid ${colors.selection}; outline-offset: 2px; }
 </style>
 </head>
 <body>
 <main>
 <h1>${escape(title)}</h1>
 <p>${escape(message)}</p>
-${link ? `<a href="${escape(link.href)}">${escape(link.label)}</a>` : ''}
+${actionHtml(action)}
 </main>
 </body>
 </html>`;
 }
+
+function actionHtml(action: PageAction | undefined): string {
+  if (!action) return '';
+  if (action.kind === 'link') return `<a href="${escape(action.href)}">${escape(action.label)}</a>`;
+  return `<form method="post" action="${escape(action.href)}"><button type="submit">${escape(action.label)}</button></form>`;
+}
+
+/** A pergunta do `GET`: abrir o link não desliga nada (os verificadores de link abrem sozinhos). */
+const CONFIRM: Record<DigestKind, { title: string; message: string; button: string }> = {
+  weekly_summary: {
+    title: 'Desligar o resumo semanal?',
+    message:
+      'Você deixa de receber o resumo semanal de estudos. Dá para ligar de novo em Configurações.',
+    button: 'Desligar o resumo semanal',
+  },
+  review_reminder: {
+    title: 'Desligar o lembrete de revisão?',
+    message: 'Você deixa de receber o lembrete de revisão. Dá para ligar de novo em Configurações.',
+    button: 'Desligar o lembrete',
+  },
+};
 
 const MESSAGES: Record<DigestKind, { title: string; message: string }> = {
   weekly_summary: {
@@ -108,9 +138,10 @@ type Variables = { deps: Deps };
 
 /**
  * `GET` e `POST /unsubscribe?t=<token>`, públicas (sem login): o link do e-mail chega do
- * navegador sem o token da pessoa. Desligam só a preferência do tipo de e-mail do link e mostram
- * uma página de confirmação. `POST` existe para o `List-Unsubscribe-Post` (um clique, no próprio
- * programa de e-mail).
+ * navegador sem o token da pessoa. O `GET` só confere o link e pergunta, com um botão: os
+ * verificadores de link dos programas de e-mail abrem os links sozinhos, e abrir não pode
+ * desligar nada. O `POST` (o botão da página ou o `List-Unsubscribe-Post`, um clique no próprio
+ * programa de e-mail) desliga só a preferência do tipo de e-mail do link.
  */
 export function unsubscribeRoutes() {
   const routes = new Hono<{ Bindings: Env; Variables: Variables }>();
@@ -120,13 +151,14 @@ export function unsubscribeRoutes() {
       'Cache-Control': 'no-store',
       'Referrer-Policy': 'no-referrer',
       'X-Robots-Tag': 'noindex',
-      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'",
+      'Content-Security-Policy':
+        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'",
     };
     const env = c.env ?? {};
     const { deps } = c.var;
     const home = siteBaseUrl(env);
-    const settings = home
-      ? { href: `${home}/configuracoes`, label: 'Abrir as Configurações' }
+    const settings: PageAction | undefined = home
+      ? { kind: 'link', href: `${home}/configuracoes`, label: 'Abrir as Configurações' }
       : undefined;
 
     const [vault, store] = [await deps.vault(env), deps.digest(env)];
@@ -149,6 +181,19 @@ export function unsubscribeRoutes() {
           settings,
         ),
         400,
+        headers,
+      );
+    }
+    if (c.req.method === 'GET') {
+      const confirm = CONFIRM[target.kind];
+      const self = new URL(c.req.url);
+      return c.html(
+        page(confirm.title, confirm.message, {
+          kind: 'post',
+          href: `${self.pathname}${self.search}`,
+          label: confirm.button,
+        }),
+        200,
         headers,
       );
     }

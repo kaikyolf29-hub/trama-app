@@ -87,13 +87,29 @@ describe('endereços', () => {
 });
 
 describe('GET e POST /unsubscribe', () => {
-  it('desliga só a preferência do e-mail do link, sem login, e mostra a confirmação', async () => {
+  it('abrir o link (GET) só pergunta, com um botão que manda POST para o mesmo link', async () => {
     const { fake, call } = setup();
     const token = await tokenFor('weekly_summary');
-    const response = await call(`/unsubscribe?t=${encodeURIComponent(token)}`);
+    const link = `/unsubscribe?t=${encodeURIComponent(token)}`;
+    const response = await call(link);
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toContain('text/html');
     expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.get('content-security-policy')).toContain("form-action 'self'");
+    const html = await response.text();
+    expect(html).toContain('Desligar o resumo semanal?');
+    expect(html).toContain(`<form method="post" action="${link}">`);
+    // Os verificadores de link dos programas de e-mail abrem o link: nada muda.
+    expect(fake.preferences.get(ANA)).toEqual({ weeklySummary: true, reviewReminders: false });
+  });
+
+  it('o botão (POST) desliga só a preferência do e-mail do link, sem login, e confirma', async () => {
+    const { fake, call } = setup();
+    const token = await tokenFor('weekly_summary');
+    const response = await call(`/unsubscribe?t=${encodeURIComponent(token)}`, {
+      method: 'POST',
+    });
+    expect(response.status).toBe(200);
     const html = await response.text();
     expect(html).toContain('Resumo semanal desligado');
     expect(html).toContain('href="https://trama.example/configuracoes"');
@@ -104,7 +120,11 @@ describe('GET e POST /unsubscribe', () => {
     const { fake, call } = setup();
     fake.addPerson(ANA, { weeklySummary: true, reviewReminders: true });
     const token = await tokenFor('review_reminder');
-    const response = await call(`/unsubscribe?t=${encodeURIComponent(token)}`);
+    const asked = await call(`/unsubscribe?t=${encodeURIComponent(token)}`);
+    expect(await asked.text()).toContain('Desligar o lembrete de revisão?');
+    const response = await call(`/unsubscribe?t=${encodeURIComponent(token)}`, {
+      method: 'POST',
+    });
     expect(await response.text()).toContain('Lembrete de revisão desligado');
     expect(fake.preferences.get(ANA)).toEqual({ weeklySummary: true, reviewReminders: false });
   });
@@ -161,7 +181,7 @@ describe('GET e POST /unsubscribe', () => {
     const token = await tokenFor('weekly_summary');
     const response = await app.request(
       `/unsubscribe?t=${encodeURIComponent(token)}`,
-      undefined,
+      { method: 'POST' },
       ENV,
     );
     expect(response.status).toBe(500);

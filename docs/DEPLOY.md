@@ -158,5 +158,6 @@ no SQL Editor (sem erro, passou) e o "Security Advisor" do painel.
   dia (UTC); passou, a tarefa para e registra no log, sem dado pessoal.
 - Limite do Worker no plano grátis: 50 chamadas externas por execução. A tarefa faz no máximo 44
   e deixa o resto para a hora seguinte.
-- O link de descadastro (`/unsubscribe?t=...`) não precisa de login e desliga só aquele tipo de
-  e-mail. Para ver as contagens de cada execução: `wrangler tail`.
+- O link de descadastro (`/unsubscribe?t=...`) não precisa de login: abrir mostra a pergunta, e
+  o botão (ou o "um clique" do programa de e-mail, por `POST`) desliga só aquele tipo de e-mail.
+  Para ver as contagens de cada execução: `wrangler tail`.
