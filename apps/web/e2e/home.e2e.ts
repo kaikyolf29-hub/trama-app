@@ -2,14 +2,14 @@ import { projectTemplates } from '@trama/core';
 import { expect, test } from './support/fixtures';
 
 test.describe('tela Início: modelos', () => {
-  test('mostra a saudação, os seis modelos e a lista vazia', async ({ page, api, signIn }) => {
+  test('mostra a saudação, os oito modelos e a lista vazia', async ({ page, api, signIn }) => {
     await signIn();
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Ana');
     for (const template of projectTemplates) {
       await expect(page.getByRole('button', { name: new RegExp(template.title) })).toBeVisible();
     }
-    expect(projectTemplates).toHaveLength(6);
+    expect(projectTemplates).toHaveLength(8);
     await expect(page.getByText('Nenhum projeto ainda')).toBeVisible();
     expect(api.projects.size).toBe(0);
   });
