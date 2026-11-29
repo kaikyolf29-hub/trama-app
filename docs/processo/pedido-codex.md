@@ -81,11 +81,13 @@ O Claude Code já criou o namespace KV, e o Worker `trama-mcp` já está no ar.
 
 ## 6. Opcional: publicar o app de computador
 
-GitHub → `kaikyolf29-hub/trama-app` → Releases → o rascunho "Trama para computador main" (tag
-`app-dev-1`) já tem os instaladores de Windows, macOS e Linux. Para o link abrir para outras
-pessoas, edite o rascunho, troque a tag para `app-v0.1.0` e publique (sem marcar "latest" se o
-GitHub perguntar). Se a pessoa dona do projeto só quiser instalar no próprio computador, baixe o
-instalador do sistema dela direto do rascunho e pule a publicação.
+GitHub → `kaikyolf29-hub/trama-app` → Releases → use o rascunho "Trama para computador main"
+**mais recente** (o de tag `app-dev-` com o maior número: é o que tem o logo novo, rosa, roxo e
+azul). Ele já tem os instaladores de Windows, macOS e Linux. Para o link abrir para outras
+pessoas, edite esse rascunho, troque a tag para `app-v0.1.0` e publique (sem marcar "latest" se o
+GitHub perguntar); apague os rascunhos mais antigos. Se a pessoa dona do projeto só quiser
+instalar no próprio computador, baixe o instalador do sistema dela direto do rascunho e pule a
+publicação.
 
 ## 7. Revisão final
 
