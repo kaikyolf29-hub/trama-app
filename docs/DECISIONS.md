@@ -395,3 +395,7 @@ Não apague: escreva uma linha nova dizendo o que substitui.
 ## 29 nov 2026 — Selo "Vídeo pronto" na Agenda
 
 - 2026-11-29 · **Novo tipo de evento `badge` ("Selo marcado"): marcar o selo de um cartão registra na Agenda, com o texto do selo como título ("Vídeo pronto") e o cartão e o fluxo no detalhe. A primeira linha na Agenda é o texto do selo; o estilo é o verde de "concluído".** Motivo: o plano pede que marcar o selo registre data e hora na Agenda, e "Fluxo concluído" diria outra coisa (o projeto inteiro).
+
+## 29 nov 2026 — Buscar e Templates
+
+- 2026-11-29 · **"Buscar" abre uma busca (o item da barra lateral, ou Ctrl+K / Cmd+K em qualquer tela com a barra) que procura fluxos, roteiros e cadernos pelo nome, sem ligar para acento nem maiúscula, com todas as palavras em qualquer ordem; o caderno abre em Estudos e o resto em `/p/<id>`. "Templates" virou a página `/modelos`, com os modelos de início e o que vem dentro de cada um ("8 blocos · 2 molduras · 4 passos da aula"); criar a partir dela é o mesmo do Início (`useStartTemplate`).** Motivo: os dois itens estavam "em breve" na barra lateral (tela 4); a busca usa a lista de projetos que a API já dá, sem rota nova.

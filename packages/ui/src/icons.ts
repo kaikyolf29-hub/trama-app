@@ -31,6 +31,7 @@ export {
   Play as PlayIcon,
   Plus as PlusIcon,
   RotateCw as ReviewIcon,
+  Search as SearchIcon,
   Plus as ZoomInIcon,
   Sparkles as AiIcon,
   Trash2 as TrashIcon,

@@ -1,11 +1,13 @@
 import { Link } from '@tanstack/react-router';
 import type { ProjectSummary } from '@trama/core';
 import { Button, cn, LogoMark } from '@trama/ui';
+import { useEffect, useState } from 'react';
+import { SearchDialog } from './search/SearchDialog';
 
 const item =
   'flex h-10 shrink-0 items-center rounded-control px-3 text-[15px] transition-colors focus-visible:outline-2 focus-visible:outline-selection';
 
-export type SidebarPage = 'home' | 'agenda' | 'studies' | 'settings';
+export type SidebarPage = 'home' | 'agenda' | 'studies' | 'templates' | 'settings';
 
 /** Um caderno na lista "Cadernos" da barra (tela 6). */
 export interface SidebarNotebook {
@@ -41,6 +43,20 @@ export function AppSidebar({
   /** Se vier, a barra lista os fluxos e os roteiros (só em tela larga). */
   projects?: SidebarProjects;
 }) {
+  const [searching, setSearching] = useState(false);
+
+  // Ctrl+K (ou Cmd+K) abre a busca em qualquer tela que tem a barra lateral.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setSearching(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   return (
     <aside className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border-subtle bg-sidebar px-4 py-3 md:sticky md:top-0 md:h-dvh md:w-60 md:shrink-0 md:flex-col md:flex-nowrap md:items-stretch md:justify-start md:gap-6 md:border-r md:border-b-0 md:px-3 md:py-6">
       <div className="flex items-center gap-3 md:px-2">
@@ -52,11 +68,19 @@ export function AppSidebar({
         aria-label="Principal"
         className="order-last flex w-full gap-1 overflow-x-auto md:order-none md:w-auto md:flex-col"
       >
-        <SoonItem label="Buscar" />
+        <button
+          type="button"
+          aria-keyshortcuts="Control+K"
+          title="Buscar (Ctrl+K)"
+          onClick={() => setSearching(true)}
+          className={cn(item, 'text-left text-text-muted hover:bg-hover hover:text-text-strong')}
+        >
+          Buscar
+        </button>
         <NavLink to="/" label="Início" active={current === 'home'} />
         <NavLink to="/agenda" label="Agenda" active={current === 'agenda'} />
         <NavLink to="/estudos" label="Estudos" active={current === 'studies'} />
-        <SoonItem label="Templates" />
+        <NavLink to="/modelos" label="Templates" active={current === 'templates'} />
         <NavLink to="/configuracoes" label="Configurações" active={current === 'settings'} />
       </nav>
 
@@ -96,6 +120,7 @@ export function AppSidebar({
           Sair
         </Button>
       </div>
+      {searching && <SearchDialog onClose={() => setSearching(false)} />}
     </aside>
   );
 }
@@ -105,7 +130,7 @@ function NavLink({
   label,
   active,
 }: {
-  to: '/' | '/agenda' | '/estudos' | '/configuracoes';
+  to: '/' | '/agenda' | '/estudos' | '/modelos' | '/configuracoes';
   label: string;
   active: boolean;
 }) {
@@ -158,19 +183,5 @@ function ProjectList({
         </Link>
       ))}
     </section>
-  );
-}
-
-/** Item de uma etapa futura: fica no lugar da tela, desligado, como as ferramentas do quadro. */
-function SoonItem({ label }: { label: string }) {
-  return (
-    <span
-      role="link"
-      aria-disabled="true"
-      title="Em breve"
-      className={cn(item, 'cursor-not-allowed text-text-muted')}
-    >
-      {label}
-    </span>
   );
 }
