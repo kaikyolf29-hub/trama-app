@@ -74,7 +74,7 @@ const rowOf = (title: string) => {
 };
 
 describe('Início: modelos', () => {
-  it('mostra a saudação com o nome, os seis modelos e o status do Drive', async () => {
+  it('mostra a saudação com o nome e os seis modelos; sem o Drive ligado, nada do Drive', async () => {
     renderHome();
     expect(await screen.findByRole('heading', { level: 1 })).toHaveProperty(
       'textContent',
@@ -84,7 +84,7 @@ describe('Início: modelos', () => {
     expect(templates.getAllByRole('button').map((button) => button.textContent)).toEqual(
       projectTemplates.map((template) => `${template.title}${template.description}`),
     );
-    expect(screen.getByRole('region', { name: /Google Drive/ })).toBeDefined();
+    expect(screen.queryByRole('region', { name: /Google Drive/ })).toBeNull();
   });
 
   it('um clique num modelo cria o projeto com o conteúdo dele e abre no quadro', async () => {
@@ -147,7 +147,7 @@ describe('Início: modelos', () => {
     renderHome([], { projects: null });
     expect(await screen.findByText(/VITE_API_URL/)).toBeDefined();
     expect(screen.queryByRole('button', { name: /Fluxo em branco/ })).toBeNull();
-    expect(screen.getByRole('region', { name: /Google Drive/ })).toBeDefined();
+    expect(screen.queryByRole('region', { name: /Google Drive/ })).toBeNull();
   });
 });
 

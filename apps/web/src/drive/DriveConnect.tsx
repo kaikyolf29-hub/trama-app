@@ -7,7 +7,8 @@ import { useDriveStatus } from './useDriveStatus';
 /**
  * O cartão do Google Drive da tela Início (docs/telas/4-inicio.png): mostra se o Drive está
  * conectado e deixa conectar, conectar de novo (quando a cópia falha) e desconectar. Conectar
- * leva ao Google e volta pela tela `/drive/retorno`. Não faz nada sem a API do Trama.
+ * leva ao Google e volta pela tela `/drive/retorno`. Some sem a API do Trama ou sem o Google
+ * configurado na API.
  */
 export function DriveConnect({ className }: { className?: string }) {
   const { drive, redirectTo } = useServices();
@@ -45,21 +46,23 @@ export function DriveConnect({ className }: { className?: string }) {
     setBusy(null);
   };
 
+  // Sem o Drive ligado neste ambiente, o cartão não aparece: a pessoa dona do projeto decidiu
+  // não usar o Google (docs/DECISIONS.md, 29 nov 2026). Enquanto confere, também não, para o
+  // cartão não piscar e sumir em quem não tem o Drive.
+  if (!drive || value.state === 'loading') return null;
+  if (value.state === 'ready' && !value.status.available) return null;
+
   let title = 'Google Drive';
-  let description = 'Verificando a conexão…';
+  let description: string;
   let dot = 'bg-text-muted';
   let actions: ReactNode = null;
   let alert: string | null = null;
 
-  if (!drive) {
-    description = 'A conexão com o Google Drive precisa da API do Trama, que não está ligada aqui.';
-  } else if (value.state === 'failed') {
+  if (value.state === 'failed') {
     description = value.message;
-  } else if (value.state === 'ready') {
+  } else {
     const { status } = value;
-    if (!status.available) {
-      description = 'A conexão com o Google Drive ainda não está ligada neste ambiente.';
-    } else if (!status.connected) {
+    if (!status.connected) {
       title = 'Conectar ao Google Drive';
       description =
         'Cada projeto ganha uma cópia na pasta “Trama” do seu Drive. O Trama só vê o que ele mesmo cria ou o que você abrir por ele.';

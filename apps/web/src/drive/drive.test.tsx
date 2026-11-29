@@ -121,16 +121,20 @@ describe('DriveConnect (cartão do Drive no Início)', () => {
     expect(screen.getByRole('button', { name: 'Conectar de novo' })).toBeDefined();
   });
 
-  it('sem as chaves do Google no ambiente, explica e não oferece conectar', async () => {
+  it('sem as chaves do Google no ambiente, o cartão não aparece', async () => {
     const drive = createFakeDrive({ ...disconnectedStatus, available: false });
     renderAt('/', { drive: drive.api });
-    expect(await screen.findByText(/ainda não está ligada neste ambiente/)).toBeDefined();
+    await waitFor(() => expect(drive.api.status).toHaveBeenCalled());
+    // Espera a resposta chegar: o cartão continua fora da tela.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.queryByRole('region', { name: 'Google Drive' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Conectar' })).toBeNull();
   });
 
-  it('sem a API do Trama, o cartão explica o que falta', async () => {
+  it('sem a API do Trama, o cartão não aparece', async () => {
     renderAt('/', { drive: null });
-    expect((await region()).textContent).toContain('precisa da API do Trama');
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('region', { name: 'Google Drive' })).toBeNull();
   });
 
   it('erro ao pedir o endereço do Google aparece no cartão', async () => {

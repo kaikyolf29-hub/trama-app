@@ -4,8 +4,9 @@ Fonte única de regras para o Claude Code e o Codex. O `CLAUDE.md` importa este 
 O plano completo está em `docs/PLAN.md`; as decisões, em `docs/DECISIONS.md`.
 
 O Trama é um app web de quadro visual (estilo Miro, com a cara do Notion no modo escuro) para
-montar fluxos de vídeo, aulas, planos e roteiros, salvar no Google Drive da pessoa e transformar
-fala em fluxo com IA. A referência visual oficial são as 8 telas em `docs/telas/`.
+montar fluxos de vídeo, aulas, planos e roteiros e transformar fala em fluxo com IA. Sem Google
+(nem Drive, nem entrar com Google; `docs/DECISIONS.md`, 29 nov 2026). A referência visual oficial
+são as 8 telas em `docs/telas/`.
 
 ## Stack
 
@@ -17,7 +18,7 @@ fala em fluxo com IA. A referência visual oficial são as 8 telas em `docs/tela
 | Contrato    | zod 4 em `packages/core`                                                       |
 | Estilo      | Tailwind CSS com os tokens de `packages/ui/tokens.ts`                          |
 | API e MCP   | Hono em Cloudflare Workers (`apps/api`, `apps/mcp`)                            |
-| Dados       | Supabase (Postgres, Auth, Storage, RLS) e cópia no Google Drive (`drive.file`) |
+| Dados       | Supabase (Postgres, Auth, Storage, RLS); sem cópia no Drive (código desligado) |
 | E-mail      | Resend + React Email (`packages/emails`)                                       |
 | IA          | SDKs oficiais de Anthropic, Google e OpenAI em `packages/ai`                   |
 | Testes e CI | Vitest, Playwright, GitHub Actions                                             |

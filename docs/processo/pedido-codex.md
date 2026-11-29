@@ -1,120 +1,83 @@
-# Pedidos para o Codex (o que só a pessoa dona do projeto pode fazer)
+# Pedido para o Codex (o que só a pessoa dona do projeto pode fazer)
 
-Estado em 28 nov 2026 (fim do dia). As **Partes A e B** podem ser feitas já: os PRs de que a
-Parte B dependia (#43 e #45) entraram na `main`. Nenhum segredo vai para chat, issue, PR, commit
-ou log.
+Estado em 29 nov 2026. Um pedido só, pronto para colar no Codex. Sem Google: a pessoa dona do
+projeto decidiu não usar nada do Google (nem Drive, nem entrar com Google), então não há passo
+de Google Cloud. A migration dos e-mails já foi aplicada pelo Claude Code.
 
-## Parte A — já pode fazer
+---
 
-Codex, preciso que você configure o Google Drive, os e-mails da API e o modelo de troca de e-mail do Trama
-(repositório kaikyolf29-hub/trama-app). Tudo em planos grátis. Não cole nenhum segredo em chat,
-issue, PR, commit ou log: cada valor vai direto para o painel indicado.
+Codex, preciso que você ligue os e-mails, a IA e o conector MCP do Trama (repositório
+`kaikyolf29-hub/trama-app`). Tudo em planos grátis. **Nenhum segredo vai para chat, issue, PR,
+commit, arquivo ou log**: cada valor sai de um painel e vai direto para o campo do outro painel.
+Se algum painel pedir pagamento, verificação ou algo que não está aqui, pare e me diga.
 
-## 1. Google Cloud Console (console.cloud.google.com), na conta da pessoa dona
+## As contas certas
 
-1. Crie um projeto chamado "Trama".
-2. Em "APIs e serviços > Biblioteca", ative a **Google Drive API** e a **Google Picker API**.
-3. Em "Google Auth Platform" (tela de consentimento OAuth):
-   - Tipo de usuário: Externo. Nome do app: Trama. E-mail de suporte e de contato: o da conta.
-   - Não envie logo agora (logo pede verificação da marca e atrasa).
-   - Escopos: só `https://www.googleapis.com/auth/drive.file`.
-   - Publique o app ("Em produção"). Em "Teste", o acesso vence em 7 dias. Se o Google pedir
-     verificação, pare e me diga o que ele pediu.
-4. Em "Clientes", crie um **ID do cliente OAuth** do tipo "Aplicativo da Web", nome "Trama API":
-   - Origens JavaScript autorizadas: `https://trama.trama-kaiky.workers.dev` e
-     `http://localhost:5173`
-   - URIs de redirecionamento autorizados: `https://trama-api.trama-kaiky.workers.dev/drive/callback`
-     e `http://localhost:8787/drive/callback`
-   - Guarde o ID do cliente e a chave secreta só para os passos 2 e 4 (não salve em arquivo).
-5. Em "Credenciais", crie uma **chave de API** chamada "Trama Picker":
-   - Restrição de API: só a Google Picker API.
-   - Restrição de aplicativo: referenciadores HTTP `https://trama.trama-kaiky.workers.dev/*`,
-     `https://*-trama.trama-kaiky.workers.dev/*` e `http://localhost:5173/*`.
+- **Cloudflare:** a conta onde estão os Workers `trama` e `trama-api`, com o endereço
+  `trama-kaiky.workers.dev` (em Workers e Pages, a lista mostra os dois). Não é a conta que só
+  tem o Worker `mirante`.
+- **Supabase:** a conta onde está o projeto `trama` (região São Paulo, `sa-east-1`, id
+  `jebksiyftodpbvhndoqf`).
+- **Resend:** a conta que já existe.
+- **GitHub:** o repositório `kaikyolf29-hub/trama-app`.
 
-## 2. Resend (resend.com), na conta que já existe
+## 1. Resend (resend.com)
 
-Crie uma API key chamada "trama-api" com permissão só de envio ("Sending access").
+Crie uma API key chamada `trama-api`, com permissão só de envio ("Sending access"). Guarde-a só
+até o passo 3.
 
-## 3. Cloudflare, Worker `trama-api` (Workers e Pages > trama-api > Configurações > Variáveis e segredos)
+## 2. Supabase (projeto `trama`)
 
-Adicione como **Segredo** (tipo Secret, não texto):
+1. **Chave secreta:** Project Settings → API Keys → Secret keys. Copie a `sb_secret_...` (crie
+   uma chamada `trama-api` se não houver) e guarde só até o passo 3.
+2. **Modelos de e-mail do login:** Authentication → Emails → Templates.
+   - **Change Email Address:** assunto `Confirme o novo e-mail do Trama`; no corpo, cole o
+     conteúdo inteiro de `supabase/templates/email_change.html` do repositório.
+   - **Reset Password:** confira se o assunto é `Crie uma senha nova no Trama` e o corpo é o de
+     `supabase/templates/recovery.html`. Se não for, ponha esses dois.
+3. Authentication → Sign In / Providers → Email: deixe **Secure email change** ligado.
+
+## 3. Cloudflare, Worker `trama-api`
+
+Workers e Pages → `trama-api` → Configurações → Variáveis e segredos. Antes de criar, veja o que
+já existe: **se `TOKEN_ENCRYPTION_KEY` já estiver lá, não troque** (trocar apaga as chaves de IA
+que as pessoas já guardaram).
+
+Como **Segredo** (tipo Secret, não texto):
 
 | Nome                   | Valor                                                                                                                            |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `GOOGLE_CLIENT_ID`     | o ID do cliente OAuth do passo 1.4                                                                                               |
-| `GOOGLE_CLIENT_SECRET` | a chave secreta do cliente OAuth do passo 1.4                                                                                    |
 | `TOKEN_ENCRYPTION_KEY` | 32 bytes aleatórios em base64: gere com `openssl rand -base64 32` e cole direto no campo, sem mostrar nem salvar em lugar nenhum |
-| `RESEND_API_KEY`       | a API key do passo 2                                                                                                             |
+| `RESEND_API_KEY`       | a API key do passo 1                                                                                                             |
 | `EMAIL_FROM`           | `Trama <onboarding@resend.dev>`                                                                                                  |
+| `SUPABASE_SECRET_KEY`  | a chave secreta do passo 2.1                                                                                                     |
 
-Observação: com o remetente de teste do Resend (`onboarding@resend.dev`), os e-mails só chegam
-ao endereço da própria conta do Resend. Isso muda quando houver um domínio próprio (fica para
-quando o projeto crescer).
+Como **Variável** (texto): `API_URL` = `https://trama-api.trama-kaiky.workers.dev`.
 
-## 4. GitHub (repositório > Settings > Secrets and variables > Actions > aba Variables)
+Com o remetente de teste do Resend (`onboarding@resend.dev`), os e-mails só chegam ao endereço da
+própria conta do Resend. Isso muda quando houver domínio próprio (fica para quando o projeto
+crescer).
 
-Crie duas **variáveis** (são públicas, vão para o navegador):
+## 4. Conector MCP
 
-- `VITE_GOOGLE_CLIENT_ID`: o mesmo ID do cliente OAuth do passo 1.4
-- `VITE_GOOGLE_API_KEY`: a chave de API do passo 1.5
-
-## 5. Depois
-
-Em Actions, rode de novo o último "Deploy" da `main` e confirme que passou. Abra
-https://trama.trama-kaiky.workers.dev, entre na conta e veja se o cartão do Google Drive no Início
-mostra "Conectar". Não precisa conectar.
-
-Responda com: o que foi criado (nomes, sem valores), o resultado do deploy e qualquer coisa que o
-Google pediu e você não conseguiu fazer.
-
-## 6. Supabase (projeto "trama") → Authentication
-
-1. Emails → Templates → **Change Email Address**: cole o conteúdo de
-   `supabase/templates/email_change.html` e use o assunto `Confirme o novo e-mail do Trama`.
-2. Sign In / Providers → Email: deixe **Secure email change** ligado.
-
-## Parte B — e-mails de Estudos e conector MCP
-
-Codex, preciso que você ligue os e-mails de Estudos e o conector MCP do Trama (repositório
-kaikyolf29-hub/trama-app). Tudo em planos grátis. Não cole nenhum segredo em chat, issue, PR,
-commit ou log: cada valor vai direto para o painel indicado.
-
-### 1. Supabase: a migration dos e-mails (antes dos segredos)
-
-Aplique `supabase/migrations/20261128065500_emails_estudos.sql` no projeto `trama`
-(`jebksiyftodpbvhndoqf`) com a CLI do Supabase, na raiz do repositório, para a versão ficar
-registrada com o mesmo número do arquivo:
-
-```bash
-supabase login
-supabase link --project-ref jebksiyftodpbvhndoqf
-supabase db push
-```
-
-O `link` pede a senha do banco (Project Settings → Database; se ninguém souber, redefina lá). O
-`db push` deve listar só essa migration; se listar outras, pare e me diga quais. Depois:
-
-1. No SQL Editor, rode o conteúdo de `supabase/tests/emails_estudos_rls.sql`: tem de terminar sem
-   erro (ele desfaz tudo no fim).
-2. Abra Advisors → Security Advisor e me diga os avisos novos (nome e função), se houver.
-
-### 2. Cloudflare, Worker `trama-api` (Workers e Pages → trama-api → Configurações → Variáveis e segredos)
-
-- Segredo `SUPABASE_SECRET_KEY`: a chave secreta do Supabase (painel do Supabase → Project
-  Settings → API Keys → Secret key, `sb_secret_...`). Ela só é usada na tarefa agendada dos
-  e-mails e no link de descadastro, por funções do banco liberadas para ela.
-- Variável (texto) `API_URL`: `https://trama-api.trama-kaiky.workers.dev`.
-
-### 3. Conector MCP
-
-1. Cloudflare → Workers e Pages → KV: crie o namespace `trama-mcp-oauth` e copie o id.
-2. GitHub → Settings → Secrets and variables → Actions → aba Variables: crie
+1. Cloudflare (mesma conta) → Storage e bancos de dados → KV: crie o namespace `trama-mcp-oauth`
+   e copie o id (32 letras e números; não é segredo).
+2. GitHub → repositório → Settings → Secrets and variables → Actions → aba **Variables**: crie
    `MCP_KV_NAMESPACE_ID` com esse id.
-3. Em Actions, rode de novo o último "Deploy" da `main` e confirme que o passo "Publicar o
-   conector MCP" rodou (e não foi pulado).
-4. No Worker `trama-mcp` que apareceu, crie o segredo `MCP_ENCRYPTION_KEY` (gere com
-   `openssl rand -base64 32` e cole direto no campo, sem mostrar nem salvar).
+3. GitHub → Actions → "Deploy": rode de novo a última execução da `main` e confirme que o passo
+   "Publicar o conector MCP (produção)" rodou (e não foi pulado) e que tudo ficou verde.
+4. Cloudflare → Workers e Pages → apareceu o Worker `trama-mcp`. Nele, crie o segredo
+   `MCP_ENCRYPTION_KEY` (gere com `openssl rand -base64 32` e cole direto no campo, sem mostrar
+   nem salvar). É diferente da `TOKEN_ENCRYPTION_KEY`.
 5. Abra https://trama-mcp.trama-kaiky.workers.dev/health: tem de responder `{"ok":true,...}`.
 
-Responda com o que foi criado (nomes, sem valores), a saída do `supabase db push` (sem a senha),
-o resultado do deploy e qualquer coisa que um painel pediu e você não conseguiu fazer.
+## 5. Conferir
+
+1. Abra https://trama.trama-kaiky.workers.dev, entre na conta e vá em Configurações → IA. Cole
+   `teste` como chave do Claude e salve: a resposta tem de ser "Claude recusou a chave..." (a IA
+   está ligada e conferiu a chave com o provedor), e não "A IA ainda não está ligada neste
+   ambiente".
+2. Configurações → Conectores: tem de mostrar o endereço do conector, sem erro.
+
+Responda com: o que foi criado (só os nomes, nunca os valores), o resultado do deploy, a resposta
+do `/health` e qualquer coisa que um painel pediu e você não conseguiu fazer.
