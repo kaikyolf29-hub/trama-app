@@ -23,21 +23,25 @@ o que falta e como continuar. O resto está nos lugares de sempre: `AGENTS.md` (
   29 nov). Os arquivos em `supabase/migrations/` têm a versão aplicada no nome.
 - **Sem Google** (decisão de 29 nov): nada de Google Drive nem de entrar com Google. O código do
   Drive (etapa 1.6) fica no repositório, desligado, e o cartão do Drive some do Início.
-- **Teste de fumaça em produção (29 nov, 04:58 UTC)**, com uma conta temporária apagada em
-  seguida (conta, projetos e links). Os 13 passos passaram:
+- **Teste de fumaça em produção (29 nov, 09:50 UTC)**, com uma conta temporária apagada em
+  seguida (conta, projetos e links). Os 17 passos passaram:
   1. criar conta;
   2. Início sem o cartão do Drive;
   3. Templates → "Fluxo de vídeo";
   4. arrastar no vazio move o quadro;
   5. marcar o selo "Vídeo pronto" e ver "Salvo";
-  6. Compartilhar: baixar PNG e PDF e criar o link;
-  7. abrir o link sem login ("Só leitura") e desligar o link;
-  8. Organizar com IA explica que a IA não está ligada;
-  9. Buscar (Ctrl+K);
-  10. Roteiro;
-  11. Estudos (caderno novo);
-  12. Agenda com "Fluxo criado", "Vídeo pronto", "Roteiro criado" e "Caderno criado";
-  13. Configurações.
+  6. puxar o canto da moldura aumenta o tamanho dela;
+  7. Compartilhar: baixar PNG e PDF e criar o link;
+  8. abrir o link sem login ("Só leitura") e desligar o link;
+  9. Organizar com IA explica que a IA não está ligada;
+  10. Mapa mental: Tab e Enter crescem o mapa, e salva;
+  11. Ctrl+. oculta a interface e Esc traz de volta;
+  12. no celular (iPhone 13), o "+" cria a ideia com um toque;
+  13. Buscar (Ctrl+K);
+  14. Roteiro, com o Modo foco;
+  15. Estudos (caderno novo);
+  16. Agenda com "Fluxo criado", "Vídeo pronto", "Roteiro criado" e "Caderno criado";
+  17. Configurações.
 
   A única resposta de erro da API foi o 503 de `/ai/tidy`, esperado enquanto a
   `TOKEN_ENCRYPTION_KEY` não está no Worker. Capturas em `docs/andamento/capturas/producao-*.png`;
@@ -48,26 +52,26 @@ o que falta e como continuar. O resto está nos lugares de sempre: `AGENTS.md` (
 O painel ao vivo era um Artifact da conta anterior; a cópia dos dados está em
 `docs/andamento/painel.json` (até 28 nov).
 
-| Etapa   | O que entra                                                                         | Estado                                                               |
-| ------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| 0.1–0.6 | Fundação: monorepo, tokens, Supabase, e-mails, login, deploy                        | Feito                                                                |
-| 1.1–1.5 | Quadro, blocos, imagem/vídeo/link/etapas, setas e atalhos, salvamento com histórico | Feito; quadro livre como no Miro (#57)                               |
-| 1.6     | Google Drive e e-mails da API (#19, #23, #30)                                       | Drive desligado (sem Google); os e-mails ligam com o pedido ao Codex |
-| 1.7     | Modo aula (#22, #27)                                                                | Feito                                                                |
-| 1.8     | Modelos de início e tela Início (#20, #21)                                          | Feito; página Templates e Buscar (Ctrl+K) na barra lateral (#52)     |
-| 1.9     | Playwright e teste de 500 blocos no CI (#24)                                        | Feito                                                                |
-| 2.1–2.2 | Roteiro/caderno/eventos no core, tabelas e Agenda (#25, #28, #31)                   | Feito; selo "Vídeo pronto" grava na Agenda (#50, #51)                |
-| 2.3     | Roteiros com Tiptap (#37, #42)                                                      | Feito; título longo quebra a linha (#51)                             |
-| 2.4     | Estudos (#36, #40)                                                                  | Feito                                                                |
-| 2.5     | Configurações (#26, #29)                                                            | Feito; o modelo de e-mail de troca vai no pedido ao Codex            |
-| 2.6     | Resumo semanal e lembrete de revisão (#43)                                          | Feito; liga com o pedido ao Codex                                    |
-| 3.1     | IA: Claude, Gemini, ChatGPT, chaves cifradas, Configurações → IA (#32, #34)         | Feito; liga com a `TOKEN_ENCRYPTION_KEY` (pedido ao Codex)           |
-| 3.2     | Voz local com Whisper (#33)                                                         | Feito                                                                |
-| 3.3     | Falar e organizar com a IA, layout automático, Inserir no quadro (#39, #44)         | Feito; Organizar com IA também arruma um quadro pronto (#55, #56)    |
-| 3.4     | Conector MCP (#41, #45, #49)                                                        | Worker no ar; o login liga com a `MCP_ENCRYPTION_KEY` (Codex)        |
-| 4.1     | Exportar PNG e PDF, link só para leitura (#53, #54)                                 | Feito                                                                |
-| 4.2     | Domínio, SPF e DKIM, Supabase Pro                                                   | Fica para quando o projeto crescer (é pago)                          |
-| 4.3     | App de computador com Tauri (#58)                                                   | Feito; instaladores no rascunho de release                           |
+| Etapa   | O que entra                                                                         | Estado                                                                |
+| ------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| 0.1–0.6 | Fundação: monorepo, tokens, Supabase, e-mails, login, deploy                        | Feito                                                                 |
+| 1.1–1.5 | Quadro, blocos, imagem/vídeo/link/etapas, setas e atalhos, salvamento com histórico | Feito; quadro livre, molduras que crescem, mapa mental (#57, #63–#65) |
+| 1.6     | Google Drive e e-mails da API (#19, #23, #30)                                       | Drive desligado (sem Google); os e-mails ligam com o pedido ao Codex  |
+| 1.7     | Modo aula (#22, #27)                                                                | Feito                                                                 |
+| 1.8     | Modelos de início e tela Início (#20, #21)                                          | Feito; 8 modelos com os mapas (#62), Templates e Buscar (#52)         |
+| 1.9     | Playwright e teste de 500 blocos no CI (#24)                                        | Feito                                                                 |
+| 2.1–2.2 | Roteiro/caderno/eventos no core, tabelas e Agenda (#25, #28, #31)                   | Feito; selo "Vídeo pronto" grava na Agenda (#50, #51)                 |
+| 2.3     | Roteiros com Tiptap (#37, #42)                                                      | Feito; título longo quebra a linha (#51)                              |
+| 2.4     | Estudos (#36, #40)                                                                  | Feito                                                                 |
+| 2.5     | Configurações (#26, #29)                                                            | Feito; o modelo de e-mail de troca vai no pedido ao Codex             |
+| 2.6     | Resumo semanal e lembrete de revisão (#43)                                          | Feito; liga com o pedido ao Codex                                     |
+| 3.1     | IA: Claude, Gemini, ChatGPT, chaves cifradas, Configurações → IA (#32, #34)         | Feito; liga com a `TOKEN_ENCRYPTION_KEY` (pedido ao Codex)            |
+| 3.2     | Voz local com Whisper (#33)                                                         | Feito                                                                 |
+| 3.3     | Falar e organizar com a IA, layout automático, Inserir no quadro (#39, #44)         | Feito; Organizar com IA também arruma um quadro pronto (#55, #56)     |
+| 3.4     | Conector MCP (#41, #45, #49)                                                        | Worker no ar; o login liga com a `MCP_ENCRYPTION_KEY` (Codex)         |
+| 4.1     | Exportar PNG e PDF, link só para leitura (#53, #54)                                 | Feito                                                                 |
+| 4.2     | Domínio, SPF e DKIM, Supabase Pro                                                   | Fica para quando o projeto crescer (é pago)                           |
+| 4.3     | App de computador com Tauri (#58)                                                   | Feito; instaladores no rascunho de release                            |
 
 ## O que entrou em 29 nov
 
@@ -90,6 +94,18 @@ O painel ao vivo era um Artifact da conta anterior; a cópia dos dados está em
 - **IA desligada avisa antes (#59, #60):** `GET /ai/settings` diz se a IA está ligada no
   servidor; sem a chave de cifra, Configurações → IA mostra um aviso no lugar do campo da chave e
   Falar e organizar mostra "IA desligada".
+- **Mapa mental e mapa visual (#62):** dois modelos novos, soltos no quadro (sem moldura), logo
+  depois do "Fluxo em branco"; o Início mostra os 8 modelos em 4 colunas.
+- **Moldura que cresce (#63):** os cantos mudam o tamanho de molduras e blocos; arrastar um bloco
+  para fora da moldura solta ele, e soltar em cima de uma moldura põe o bloco nela.
+- **Mapa mental no quadro (#64):** com um bloco selecionado, Tab cria uma ideia ligada e Enter,
+  uma ideia ao lado; os três "+" em volta do bloco fazem o mesmo no celular, e a câmera segue a
+  ideia nova.
+- **Ocultar interface e modo foco (#65):** Ctrl+. (ou o botão do olho) deixa só o quadro, para
+  gravar uma aula; no roteiro, o "Modo foco" deixa só o título e o texto.
+- **Logo de Vice City (#66):** o painel do logo ganhou o degradê rosa, roxo e azul (o único
+  degradê do Trama), também no favicon, nos e-mails e nos ícones do app de computador.
+- **Celular (#67):** sem o minimapa em tela estreita (tomava metade da largura).
 
 ## Pendências da pessoa dona do projeto (via Codex)
 

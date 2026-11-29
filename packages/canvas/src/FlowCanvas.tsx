@@ -174,6 +174,23 @@ const SHORTCUTS: Partial<Record<string, CanvasTool>> = {
   f: 'frame',
 };
 
+/** Telas estreitas (celular em pé): sem o minimapa, que tomaria metade da largura. */
+const NARROW = '(max-width: 639px)';
+
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia?.(NARROW).matches === true,
+  );
+  useEffect(() => {
+    const query = window.matchMedia?.(NARROW);
+    if (!query) return;
+    const update = () => setNarrow(query.matches);
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  return narrow;
+}
+
 /** O quadro do Trama (tela 1): tela cheia, ferramentas flutuando, grade de 8 px. */
 export function FlowCanvas(props: FlowCanvasProps) {
   return (
@@ -219,6 +236,7 @@ function Canvas({
   const [menu, setMenu] = useState<MenuState | null>(null);
   // Interface oculta (Ctrl+.): só o quadro, para gravar uma aula ou mostrar ao vivo.
   const [chromeHidden, setChromeHidden] = useState(false);
+  const narrow = useNarrow();
   const reactFlow = useReactFlow<CanvasNode, CanvasEdge>();
   // O conteúdo do fluxo fica numa ref: os eventos leem e gravam sem esperar uma renderização.
   const content = useRef(flow);
@@ -1175,19 +1193,21 @@ function Canvas({
             </Panel>
           ) : (
             <>
-              <MiniMap
-                position="bottom-right"
-                pannable
-                zoomable
-                ariaLabel="Minimapa"
-                bgColor={colors.floating}
-                maskColor={colors.overlay}
-                nodeColor={colors.hover}
-                nodeStrokeWidth={0}
-                nodeBorderRadius={3}
-                className="m-4! mb-16!"
-                style={{ borderRadius: 10, border: `1px solid ${colors.border}` }}
-              />
+              {!narrow && (
+                <MiniMap
+                  position="bottom-right"
+                  pannable
+                  zoomable
+                  ariaLabel="Minimapa"
+                  bgColor={colors.floating}
+                  maskColor={colors.overlay}
+                  nodeColor={colors.hover}
+                  nodeStrokeWidth={0}
+                  nodeBorderRadius={3}
+                  className="m-4! mb-16!"
+                  style={{ borderRadius: 10, border: `1px solid ${colors.border}` }}
+                />
+              )}
               <Panel position="bottom-right" className={PANEL}>
                 <ZoomControls onHide={hideChrome} />
               </Panel>

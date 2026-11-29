@@ -1,7 +1,7 @@
 // Teste de fumaça em produção: cria uma conta temporária e passa pelas telas principais. A conta
 // é apagada depois, pelo banco (`delete from auth.users where email = '<o e-mail>'`).
 // Uso: node docs/processo/teste-de-fumaca-producao.cjs <pasta das capturas> <e-mail temporário>
-const { chromium } = require('playwright');
+const { chromium, devices } = require('playwright');
 
 const SITE = 'https://trama.trama-kaiky.workers.dev';
 const out = process.argv[2];
@@ -35,6 +35,7 @@ const password = 'Fumaca-' + Date.now() + '!x';
     }
   };
   let shareLink = '';
+  let mapUrl = '';
 
   await step('cadastro', async () => {
     await page.goto(SITE + '/criar-conta');
@@ -78,9 +79,10 @@ const password = 'Fumaca-' + Date.now() + '!x';
   await step('quadro livre: arrastar no vazio move', async () => {
     const viewport = page.locator('.react-flow__viewport');
     const before = await viewport.evaluate((el) => el.style.transform);
-    await page.mouse.move(1300, 820);
+    // Um ponto vazio embaixo do quadro (o canto de baixo à direita é o minimapa).
+    await page.mouse.move(640, 840);
     await page.mouse.down();
-    await page.mouse.move(1000, 620, { steps: 12 });
+    await page.mouse.move(700, 800, { steps: 12 });
     await page.mouse.up();
     const after = await viewport.evaluate((el) => el.style.transform);
     if (before === after) throw new Error('o quadro não se moveu');
@@ -96,6 +98,23 @@ const password = 'Fumaca-' + Date.now() + '!x';
       .first()
       .waitFor({ timeout: 20000 });
     await page.screenshot({ path: `${out}/3-quadro.png` });
+  });
+
+  await step('moldura cresce pelo canto', async () => {
+    const frame = page.locator('.react-flow__node[data-id="frame-ideias"]');
+    await page.getByText('Ideias · próximos vídeos').click();
+    const corner = frame.locator('.react-flow__resize-control.bottom.right');
+    await corner.waitFor({ timeout: 10000 });
+    const before = await frame.boundingBox();
+    const from = await corner.boundingBox();
+    if (!before || !from) throw new Error('moldura fora da tela');
+    await page.mouse.move(from.x + 6, from.y + 6);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 166, from.y + 126, { steps: 12 });
+    await page.mouse.up();
+    const after = await frame.boundingBox();
+    if (!after || after.width - before.width < 120) throw new Error('a moldura não cresceu');
+    await page.keyboard.press('Escape');
   });
 
   await step('compartilhar: PNG, PDF e link', async () => {
@@ -141,6 +160,57 @@ const password = 'Fumaca-' + Date.now() + '!x';
     await dialog.getByRole('button', { name: 'Cancelar' }).click();
   });
 
+  await step('mapa mental: Tab e Enter', async () => {
+    await page.goto(SITE + '/');
+    await page.getByRole('button', { name: /Mapa mental/ }).click();
+    await page.waitForURL(/\/p\//, { timeout: 15000 });
+    mapUrl = page.url();
+    const nodes = page.locator('.react-flow__node');
+    await nodes.first().waitFor({ timeout: 15000 });
+    const before = await nodes.count();
+    await page.locator('.react-flow__node[data-id="ideia-central"]').click();
+    await page.keyboard.press('Tab');
+    const editor = page.getByRole('textbox', { name: 'Texto da forma' });
+    await editor.fill('Ideia com Tab');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Enter');
+    await editor.fill('Ideia com Enter');
+    await page.keyboard.press('Escape');
+    if ((await nodes.count()) !== before + 2) throw new Error('o mapa não cresceu');
+    await page
+      .getByText(/^Salvo$/)
+      .first()
+      .waitFor({ timeout: 20000 });
+    await page.screenshot({ path: `${out}/5b-mapa.png` });
+  });
+
+  await step('ocultar interface', async () => {
+    const tools = page.getByRole('toolbar', { name: 'Ferramentas' });
+    await page.keyboard.press('Control+.');
+    await tools.waitFor({ state: 'hidden', timeout: 5000 });
+    await page.screenshot({ path: `${out}/5c-oculto.png` });
+    await page.keyboard.press('Escape');
+    await tools.waitFor({ state: 'visible', timeout: 5000 });
+  });
+
+  await step('celular: o + cresce o mapa', async () => {
+    const phone = await browser.newContext({
+      ...devices['iPhone 13'],
+      storageState: await context.storageState(),
+    });
+    const mobile = await phone.newPage();
+    await mobile.goto(mapUrl);
+    const nodes = mobile.locator('.react-flow__node');
+    await nodes.first().waitFor({ timeout: 20000 });
+    const before = await nodes.count();
+    await mobile.locator('.react-flow__node[data-id="ideia-central"]').tap();
+    await mobile.getByRole('button', { name: 'Ideia ligada à esquerda' }).tap();
+    await mobile.waitForTimeout(800);
+    if ((await nodes.count()) !== before + 1) throw new Error('o + não criou a ideia');
+    await mobile.screenshot({ path: `${out}/5d-celular.png` });
+    await phone.close();
+  });
+
   await step('buscar', async () => {
     await page.goto(SITE + '/');
     await page.getByRole('button', { name: 'Buscar' }).waitFor({ timeout: 15000 });
@@ -160,6 +230,10 @@ const password = 'Fumaca-' + Date.now() + '!x';
     await page.getByRole('textbox', { name: 'Título do roteiro' }).waitFor({ timeout: 15000 });
     await page.waitForTimeout(1500);
     await page.screenshot({ path: `${out}/7-roteiro.png` });
+    await page.getByRole('button', { name: 'Modo foco' }).click();
+    if (await page.getByText('Cenas no fluxo').count())
+      throw new Error('o foco não escondeu as cenas');
+    await page.getByRole('button', { name: 'Sair do foco' }).click();
   });
 
   await step('estudos', async () => {
