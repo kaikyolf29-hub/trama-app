@@ -631,4 +631,74 @@ describe('FlowCanvas', () => {
       expect(screen.queryByRole('menu')).toBeNull();
     });
   });
+
+  describe('mapa mental: Tab, Enter e os "+"', () => {
+    function setup() {
+      const onFlowChange = vi.fn<(next: FlowContent) => void>();
+      render(<FlowCanvas flow={flow} onFlowChange={onFlowChange} />);
+      const last = () => {
+        const next = onFlowChange.mock.calls.at(-1)?.[0];
+        if (!next) throw new Error('O quadro ainda não avisou nenhuma mudança.');
+        return next;
+      };
+      return { last };
+    }
+    const node = (id: string) => {
+      const element = document.querySelector(`.react-flow__node[data-id="${id}"]`);
+      if (!element) throw new Error(`Sem o nó ${id}.`);
+      return element;
+    };
+
+    it('Tab cria a ideia ligada ao bloco, já em edição; Enter, depois, cria a irmã', () => {
+      const { last } = setup();
+      fireEvent.click(node('nota-comentario'));
+      fireEvent.keyDown(window, { key: 'Tab' });
+      const child = last().blocks.at(-1);
+      expect(child).toMatchObject({ type: 'sticky', color: 'yellow' });
+      expect(last().arrows.at(-1)).toMatchObject({
+        from: { nodeId: 'nota-comentario' },
+        to: { nodeId: child?.id },
+      });
+      const editor = screen.getByRole('textbox', { name: 'Texto da nota' });
+      expect(document.activeElement).toBe(editor);
+      fireEvent.change(editor, { target: { value: 'Ideia filha' } });
+      fireEvent.keyDown(editor, { key: 'Escape' });
+
+      fireEvent.keyDown(window, { key: 'Enter' });
+      const sibling = last().blocks.at(-1);
+      expect(sibling?.id).not.toBe(child?.id);
+      expect(last().arrows.at(-1)).toMatchObject({
+        from: { nodeId: 'nota-comentario' },
+        to: { nodeId: sibling?.id },
+      });
+      expect(last().blocks.find((block) => block.id === child?.id)).toMatchObject({
+        text: 'Ideia filha',
+      });
+    });
+
+    it('o "+" da esquerda cria a ideia ligada pela esquerda; com dois selecionados, sem "+"', () => {
+      const { last } = setup();
+      fireEvent.click(node('nota-comentario'));
+      fireEvent.click(screen.getByRole('button', { name: 'Ideia ligada à esquerda' }));
+      expect(last().arrows.at(-1)).toMatchObject({
+        from: { nodeId: 'nota-comentario', side: 'left' },
+        to: { side: 'right' },
+      });
+      fireEvent.click(node('texto-titulo'));
+      // O React Flow sabe do Shift pelas teclas, como no navegador de verdade.
+      fireEvent.keyDown(document, { key: 'Shift', code: 'ShiftLeft' });
+      fireEvent.click(node('nota-comentario'), { shiftKey: true });
+      fireEvent.keyUp(document, { key: 'Shift', code: 'ShiftLeft' });
+      expect(document.querySelectorAll('.react-flow__node.selected')).toHaveLength(2);
+      expect(screen.queryByRole('button', { name: 'Ideia ligada à esquerda' })).toBeNull();
+    });
+
+    it('sem bloco selecionado, Tab e Enter não criam nada', () => {
+      const onFlowChange = vi.fn<(next: FlowContent) => void>();
+      render(<FlowCanvas flow={flow} onFlowChange={onFlowChange} />);
+      fireEvent.keyDown(window, { key: 'Tab' });
+      fireEvent.keyDown(window, { key: 'Enter' });
+      expect(onFlowChange).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -85,6 +85,7 @@ import {
 import { ContextMenu, type MenuItem } from './context-menu';
 import { duplicateNodes, groupIntoFrame, History } from './edit';
 import { assignFrames, frameUnder } from './frames';
+import { awaySide, growFrom, type GrowDirection } from './mindmap';
 import { edgeTypes, nodeTypes } from './node-types';
 import { alignmentGuides, type Guides, type Rect } from './guides';
 import { removeNodes } from './remove';
@@ -155,6 +156,8 @@ const GUIDE_THRESHOLD = 6;
 const NO_GUIDES: Guides = { vertical: [], horizontal: [] };
 /** As linhas das guias atravessam o quadro todo. */
 const GUIDE_REACH = 100_000;
+/** Folga da borda (px) para a ideia nova do mapa contar como visível: fora das barras e do minimapa. */
+const GROW_VIEW_MARGIN = 160;
 
 /** Teclas que escolhem a ferramenta (docs/PLAN.md, "Blocos" e "Interações"). */
 const SHORTCUTS: Partial<Record<string, CanvasTool>> = {
@@ -477,6 +480,49 @@ function Canvas({
     [commit],
   );
 
+  /**
+   * Mapa mental: a próxima ideia ligada ao bloco (Tab, Enter ou o "+" do lado), já selecionada e
+   * em edição, com a seta, numa gravação só (um Ctrl+Z desfaz as duas).
+   */
+  const grow = useCallback(
+    (id: string, direction: GrowDirection) => {
+      const base = fromReactFlow(content.current, reactFlow.getNodes());
+      const grown = growFrom(base, id, direction);
+      if (!grown) return;
+      const frame = frameUnder(grown.block, base.frames);
+      const block: Block = frame ? { ...grown.block, frameId: frame.id } : grown.block;
+      setNodes((current) => [
+        ...current.map((node) => (node.selected ? { ...node, selected: false } : node)),
+        { ...blockToNode(block, frame), selected: true },
+      ]);
+      setEdges((current) => [...current, arrowToEdge(grown.arrow)]);
+      commit({ ...base, blocks: [...base.blocks, block], arrows: [...base.arrows, grown.arrow] });
+      setEditingId(block.id);
+      // Como no Miro: se a ideia nova caiu fora da tela (ou embaixo das barras), a câmera vai até ela.
+      const view = wrapper.current?.getBoundingClientRect();
+      if (view && view.width > 0) {
+        const { position, size } = block;
+        const start = reactFlow.flowToScreenPosition(position);
+        const end = reactFlow.flowToScreenPosition({
+          x: position.x + size.width,
+          y: position.y + size.height,
+        });
+        const hidden =
+          start.x < view.left + GROW_VIEW_MARGIN ||
+          start.y < view.top + GROW_VIEW_MARGIN ||
+          end.x > view.right - GROW_VIEW_MARGIN ||
+          end.y > view.bottom - GROW_VIEW_MARGIN;
+        if (hidden) {
+          void reactFlow.setCenter(position.x + size.width / 2, position.y + size.height / 2, {
+            zoom: reactFlow.getZoom(),
+            duration: 200,
+          });
+        }
+      }
+    },
+    [commit, reactFlow],
+  );
+
   /** Cria um bloco (ou moldura) onde a pessoa clicou, já selecionado e em edição. */
   const create = useCallback(
     (kind: CreatableKind, screen: ScreenPoint) => {
@@ -775,6 +821,17 @@ function Canvas({
         setLinkOpen(false);
         return;
       }
+      // Mapa mental, com um bloco só selecionado: Tab cria uma ideia ligada a ele (para longe de
+      // onde ele veio) e Enter, uma ideia ao lado (irmã, embaixo).
+      if ((event.key === 'Tab' || event.key === 'Enter') && !event.shiftKey) {
+        const chosen = reactFlow.getNodes().filter((node) => node.selected);
+        const only = chosen.length === 1 ? chosen[0] : undefined;
+        if (only?.type === 'block' && !only.data.block.locked) {
+          event.preventDefault();
+          grow(only.id, event.key === 'Tab' ? awaySide(content.current, only.id) : 'below');
+          return;
+        }
+      }
       const next = SHORTCUTS[event.key.toLowerCase()];
       if (next) {
         event.preventDefault();
@@ -783,7 +840,7 @@ function Canvas({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [undo, redo, duplicate, group, presenting, readOnly]);
+  }, [undo, redo, duplicate, group, grow, presenting, readOnly, reactFlow]);
 
   // O aviso some sozinho depois de alguns segundos.
   useEffect(() => {
@@ -804,10 +861,18 @@ function Canvas({
     [create, duplicate, bringToFront, toggleLock, setStep, removeNode],
   );
 
+  const selectedIds = useMemo(
+    () => nodes.filter((node) => node.selected).map((node) => node.id),
+    [nodes],
+  );
+  // Uma string (não a lista): os nós só renderizam de novo quando a seleção muda de verdade.
+  const soleSelectedId = selectedIds.length === 1 ? (selectedIds[0] ?? null) : null;
+
   const actions = useMemo<CanvasActions>(() => {
     const nothing = () => undefined;
     return {
       editingId: readOnly ? null : editingId,
+      soleSelectedId: readOnly ? null : soleSelectedId,
       startEditing: readOnly ? nothing : setEditingId,
       stopEditing: () => setEditingId(null),
       updateBlock: readOnly ? nothing : updateBlock,
@@ -818,11 +883,13 @@ function Canvas({
       setStep: readOnly ? nothing : setStep,
       removeNode: readOnly ? nothing : removeNode,
       resized: readOnly ? nothing : resized,
+      grow: readOnly ? nothing : grow,
       resolveImage: media.resolveImage,
     };
   }, [
     readOnly,
     editingId,
+    soleSelectedId,
     updateBlock,
     updateFrame,
     updateArrow,
@@ -830,6 +897,7 @@ function Canvas({
     setStep,
     removeNode,
     resized,
+    grow,
     media,
   ]);
 
@@ -863,10 +931,6 @@ function Canvas({
   const controls = useMemo<CanvasControls>(
     () => ({ present, toggleOrder, presenting: presenting !== null, captureImage }),
     [present, toggleOrder, presenting, captureImage],
-  );
-  const selectedIds = useMemo(
-    () => nodes.filter((node) => node.selected).map((node) => node.id),
-    [nodes],
   );
 
   const panning = tool === 'pan';
