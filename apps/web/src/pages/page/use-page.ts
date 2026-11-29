@@ -27,6 +27,21 @@ export interface PageState {
 }
 
 /**
+ * Dá ids às tarefas e à atualização novas aqui mesmo, na hora do clique: a tela mostra o item com
+ * eles e a API grava com os mesmos. Assim dá para marcar (ou apagar) antes de a API responder, e
+ * reenviar o pedido não duplica.
+ */
+function withIds(operation: PageOperationInput): PageOperationInput {
+  if (operation.op === 'add_tasks' && operation.ids === undefined) {
+    return { ...operation, ids: operation.texts.map(() => crypto.randomUUID()) };
+  }
+  if (operation.op === 'add_update' && operation.id === undefined) {
+    return { ...operation, id: crypto.randomUUID() };
+  }
+  return operation;
+}
+
+/**
  * A página de projeto aberta. Cada mudança aparece na hora (aplicada aqui com o mesmo
  * `applyPageOperation` da API) e vai para a API uma por vez, em ordem. A resposta da API é a
  * verdade: substitui a cópia daqui. Com a aba à vista, busca a página a cada `PAGE_POLL_MS` e
@@ -43,6 +58,8 @@ export function usePage(
   const latest = useRef(initial);
   const sending = useRef(false);
   const queueRef = useRef<PageOperationInput[]>([]);
+  /** Pediram para buscar a página enquanto uma mudança ia: busca quando a fila esvaziar. */
+  const wanted = useRef(false);
 
   /** Guarda a página que veio da API, se for mais nova que a que temos. */
   const accept = useCallback((project: PageProject) => {
@@ -50,6 +67,16 @@ export function usePage(
     latest.current = project;
     setServer(project);
   }, []);
+
+  /** Busca a página na API; sem rede, fica a última que deu certo. */
+  const fetchLatest = useCallback(async () => {
+    try {
+      const fresh = await api.get(latest.current.id);
+      if (fresh.kind === 'page') accept(fresh);
+    } catch {
+      // Falhou a busca: tenta de novo na próxima vez.
+    }
+  }, [accept, api]);
 
   const pump = useCallback(async () => {
     if (sending.current) return;
@@ -63,12 +90,7 @@ export function usePage(
         } catch (failure) {
           setError(failure instanceof Error ? failure.message : 'Não deu para salvar a mudança.');
           // A página pode ter mudado por fora: busca de novo para a tela não mentir.
-          try {
-            const fresh = await api.get(latest.current.id);
-            if (fresh.kind === 'page') accept(fresh);
-          } catch {
-            // Sem rede: fica a última que deu certo.
-          }
+          await fetchLatest();
         }
         queueRef.current = queueRef.current.slice(1);
         setQueue(queueRef.current);
@@ -76,11 +98,16 @@ export function usePage(
     } finally {
       sending.current = false;
     }
-  }, [accept, api]);
+    // A IA pode ter anotado enquanto a mudança ia (a resposta dela já veio sem isso).
+    if (wanted.current) {
+      wanted.current = false;
+      await fetchLatest();
+    }
+  }, [accept, api, fetchLatest]);
 
   const dispatch = useCallback(
     (operation: PageOperationInput) => {
-      queueRef.current = [...queueRef.current, operation];
+      queueRef.current = [...queueRef.current, withIds(operation)];
       setQueue(queueRef.current);
       void pump();
     },
@@ -88,15 +115,13 @@ export function usePage(
   );
 
   const refresh = useCallback(async () => {
-    // Com mudança indo, a resposta dela já traz a página nova.
-    if (queueRef.current.length > 0) return;
-    try {
-      const fresh = await api.get(latest.current.id);
-      if (fresh.kind === 'page') accept(fresh);
-    } catch {
-      // Falhou a busca: tenta de novo na próxima vez.
+    // Com mudança indo, busca quando ela terminar: buscar agora poderia trazer a página sem ela.
+    if (queueRef.current.length > 0) {
+      wanted.current = true;
+      return;
     }
-  }, [accept, api]);
+    await fetchLatest();
+  }, [fetchLatest]);
 
   useEffect(() => {
     const visible = () => document.visibilityState === 'visible';
@@ -120,14 +145,13 @@ export function usePage(
     if (queue.length === 0) return server;
     let content: PageContent = server.content;
     const now = new Date().toISOString();
-    for (const [index, operation] of queue.entries()) {
+    for (const operation of queue) {
       const parsed = pageOperationSchema.safeParse(operation);
       if (!parsed.success) continue;
-      // Ids estáveis enquanto a mudança está indo: a linha não pisca a cada renderização.
-      let n = 0;
-      const newId = () => `local-${String(server.revision)}-${String(index)}-${String(n++)}`;
+      // Os itens novos já vêm com os ids definitivos (`withIds`): a linha não pisca nem muda de
+      // id quando a API responde.
       try {
-        content = applyPageOperation(content, parsed.data, { now, author: LOCAL_AUTHOR, newId });
+        content = applyPageOperation(content, parsed.data, { now, author: LOCAL_AUTHOR });
       } catch {
         // A API vai recusar e dizer por quê; aqui só não mostra.
       }
