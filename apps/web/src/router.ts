@@ -25,6 +25,7 @@ import { ProjectPage } from './pages/ProjectPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SignInPage } from './pages/SignInPage';
 import { SignUpPage } from './pages/SignUpPage';
+import { TemplatesPage } from './pages/templates/TemplatesPage';
 
 export interface RouterContext {
   auth: AuthClient;
@@ -54,6 +55,14 @@ const homeRoute = createRoute({
   path: '/',
   beforeLoad: signedInOnly,
   component: HomePage,
+});
+
+/** Templates: os modelos de início, com o que vem dentro de cada um. */
+const templatesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/modelos',
+  beforeLoad: signedInOnly,
+  component: TemplatesPage,
 });
 
 /** A Agenda: o que a pessoa criou, terminou ou estudou, por dia (etapa 2.2). */
@@ -191,6 +200,7 @@ const designRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   homeRoute,
+  templatesRoute,
   agendaRoute,
   studiesRoute,
   notebookRoute,

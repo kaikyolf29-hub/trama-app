@@ -1,13 +1,6 @@
-import { useNavigate } from '@tanstack/react-router';
-import {
-  createRequestFromProjectTemplate,
-  projectTemplates,
-  type FlowTemplateId,
-  type ProjectTemplate,
-} from '@trama/core';
+import { projectTemplates } from '@trama/core';
 import { Alert, cn } from '@trama/ui';
-import { useState } from 'react';
-import { useServices } from '../services';
+import { useStartTemplate } from './use-start-template';
 
 /**
  * "Começar algo novo" (tela 4): um clique num modelo cria o projeto e já abre no quadro,
@@ -15,27 +8,7 @@ import { useServices } from '../services';
  * (tela 3); os outros criam um fluxo.
  */
 export function TemplateGrid() {
-  const { projects } = useServices();
-  const navigate = useNavigate();
-  const [creating, setCreating] = useState<FlowTemplateId | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const start = async (template: ProjectTemplate) => {
-    if (!projects || creating) return;
-    setCreating(template.id);
-    setError(null);
-    try {
-      const project = await projects.create(createRequestFromProjectTemplate(template));
-      // "Falar e organizar" abre a tela de voz do projeto (tela 5); os outros, o quadro.
-      await navigate({
-        to: template.id === 'voice' ? '/p/$projectId/falar' : '/p/$projectId',
-        params: { projectId: project.id },
-      });
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Não deu para criar o projeto.');
-      setCreating(null);
-    }
-  };
+  const { available, creating, error, start } = useStartTemplate();
 
   return (
     <section aria-labelledby="comecar" className="flex flex-col gap-4">
@@ -48,7 +21,7 @@ export function TemplateGrid() {
           <li key={template.id} className="flex">
             <button
               type="button"
-              disabled={!projects || creating !== null}
+              disabled={!available || creating !== null}
               aria-busy={creating === template.id || undefined}
               onClick={() => void start(template)}
               className={cn(
