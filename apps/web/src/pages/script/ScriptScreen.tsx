@@ -62,6 +62,18 @@ export function ScriptScreen({ project, api }: { project: ScriptProject; api: Pr
   const [title, setTitle] = useState(project.title);
   const [script, setScript] = useState(project.content);
   const [projectStatus, setProjectStatus] = useState(project.status);
+  // Modo foco (Ctrl+.): só o título e o texto, sem barra lateral, detalhes nem cenas.
+  const [focus, setFocus] = useState(false);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && (event.key === '.' || event.key === '\\')) {
+        event.preventDefault();
+        setFocus((on) => !on);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [busy, setBusy] = useState<BoardAction | null>(null);
   const [notice, setNotice] = useState<BoardNotice | null>(null);
@@ -249,14 +261,19 @@ export function ScriptScreen({ project, api }: { project: ScriptProject; api: Pr
 
   return (
     <div className="min-h-dvh bg-page md:flex">
-      <AppSidebar
-        email={user?.email}
-        onSignOut={() => void client.signOut()}
-        projects={{ items: sidebarItems, currentId: project.id }}
-      />
+      {!focus && (
+        <AppSidebar
+          email={user?.email}
+          onSignOut={() => void client.signOut()}
+          projects={{ items: sidebarItems, currentId: project.id }}
+        />
+      )}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-8">
-          <nav aria-label="Onde você está" className="flex min-w-0 items-center gap-3 text-[15px]">
+          <nav
+            aria-label="Onde você está"
+            className={cn('flex min-w-0 items-center gap-3 text-[15px]', focus && 'invisible')}
+          >
             <Link
               to="/"
               className="text-text-muted transition-colors hover:text-text-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-selection"
@@ -270,14 +287,25 @@ export function ScriptScreen({ project, api }: { project: ScriptProject; api: Pr
           </nav>
           <div className="flex items-center gap-4">
             <SaveIndicator status={status} />
-            <Button
-              variant="secondary"
-              onClick={() => void runBoard('create')}
-              loading={busy === 'create'}
-              disabled={busy !== null}
-            >
-              Criar no quadro
-            </Button>
+            {focus ? (
+              <Button variant="ghost" title="Sair do foco (Ctrl+.)" onClick={() => setFocus(false)}>
+                Sair do foco
+              </Button>
+            ) : (
+              <>
+                <Button variant="ghost" title="Modo foco (Ctrl+.)" onClick={() => setFocus(true)}>
+                  Modo foco
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => void runBoard('create')}
+                  loading={busy === 'create'}
+                  disabled={busy !== null}
+                >
+                  Criar no quadro
+                </Button>
+              </>
+            )}
           </div>
         </header>
 
@@ -298,7 +326,10 @@ export function ScriptScreen({ project, api }: { project: ScriptProject; api: Pr
               )}
             />
 
-            <dl className="flex flex-col gap-3 border-b border-border-subtle pb-6 text-[15px]">
+            <dl
+              hidden={focus}
+              className="flex flex-col gap-3 border-b border-border-subtle pb-6 text-[15px]"
+            >
               <MetaRow label="Status">
                 <select
                   aria-label="Status do roteiro"
@@ -390,15 +421,17 @@ export function ScriptScreen({ project, api }: { project: ScriptProject; api: Pr
             <ScriptEditor initial={initialScenes} onDoc={onDoc} onEditor={onEditor} />
           </main>
 
-          <ScenesPanel
-            scenes={script.scenes}
-            flowLinked={script.flowId !== null}
-            busy={busy}
-            notice={notice}
-            onSelect={(sceneId) => editor.current && focusScene(editor.current, sceneId)}
-            onAdd={addNextScene}
-            onAction={(action) => void runBoard(action)}
-          />
+          {!focus && (
+            <ScenesPanel
+              scenes={script.scenes}
+              flowLinked={script.flowId !== null}
+              busy={busy}
+              notice={notice}
+              onSelect={(sceneId) => editor.current && focusScene(editor.current, sceneId)}
+              onAdd={addNextScene}
+              onAction={(action) => void runBoard(action)}
+            />
+          )}
         </div>
       </div>
     </div>

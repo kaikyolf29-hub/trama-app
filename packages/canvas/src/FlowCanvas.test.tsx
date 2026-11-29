@@ -701,4 +701,47 @@ describe('FlowCanvas', () => {
       expect(onFlowChange).not.toHaveBeenCalled();
     });
   });
+
+  describe('ocultar a interface (gravar uma aula)', () => {
+    const chrome = () => ({
+      tools: screen.queryByRole('toolbar', { name: 'Ferramentas' }),
+      minimap: document.querySelector('.react-flow__minimap'),
+      zoom: screen.queryByRole('button', { name: 'Ajustar' }),
+      top: screen.queryByText('Barra de cima'),
+    });
+
+    it('o botão esconde barras, minimapa e zoom; o do canto mostra de novo', () => {
+      render(<FlowCanvas flow={flow} topLeft={<span>Barra de cima</span>} />);
+      expect(Object.values(chrome()).every(Boolean)).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name: 'Ocultar interface' }));
+      expect(Object.values(chrome()).some(Boolean)).toBe(false);
+      expect(screen.getByRole('status').textContent).toMatch(/Interface oculta/);
+      // Os blocos continuam no quadro.
+      expect(document.querySelectorAll('.react-flow__node').length).toBeGreaterThan(0);
+      fireEvent.click(screen.getByRole('button', { name: 'Mostrar interface' }));
+      expect(Object.values(chrome()).every(Boolean)).toBe(true);
+    });
+
+    it('Ctrl+. esconde e mostra; Esc também mostra', () => {
+      render(<FlowCanvas flow={flow} />);
+      fireEvent.keyDown(window, { key: '.', ctrlKey: true });
+      expect(chrome().tools).toBeNull();
+      fireEvent.keyDown(window, { key: '.', ctrlKey: true });
+      expect(chrome().tools).not.toBeNull();
+      fireEvent.keyDown(window, { key: '.', metaKey: true });
+      expect(chrome().tools).toBeNull();
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(chrome().tools).not.toBeNull();
+    });
+
+    it('com a interface oculta, o bloco clicado fica sem barra de contexto nem "+"', () => {
+      render(<FlowCanvas flow={flow} />);
+      fireEvent.keyDown(window, { key: '.', ctrlKey: true });
+      const note = document.querySelector('.react-flow__node[data-id="nota-comentario"]');
+      if (!note) throw new Error('Sem a nota.');
+      fireEvent.click(note);
+      expect(screen.queryByRole('toolbar', { name: 'Opções do bloco' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Ideia ligada à esquerda' })).toBeNull();
+    });
+  });
 });

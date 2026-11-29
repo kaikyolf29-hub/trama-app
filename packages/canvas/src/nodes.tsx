@@ -137,9 +137,11 @@ function GrowButtons({ id, visible }: { id: string; visible: boolean }) {
 
 /** Um bloco no quadro. Clique duplo edita o texto. */
 export function BlockNode({ id, data, selected, dragging }: NodeProps<BlockNodeType>) {
-  const { editingId, startEditing } = useCanvas();
+  const { editingId, startEditing, quiet } = useCanvas();
   const editing = editingId === id;
   const { block } = data;
+  // Com a interface oculta, só o bloco: sem pontos, cantos, "+" nem barra.
+  const tools = selected && !editing && !quiet;
   return (
     <div
       onDoubleClick={() => {
@@ -152,14 +154,14 @@ export function BlockNode({ id, data, selected, dragging }: NodeProps<BlockNodeT
       )}
     >
       <BlockView block={block} editing={editing} />
-      <SideHandles visible={selected && !editing} />
+      <SideHandles visible={tools} />
       <CornerResizers
         id={id}
-        visible={selected && !editing && !block.locked && !dragging}
+        visible={tools && !block.locked && !dragging}
         keepAspectRatio={block.type === 'image'}
       />
-      <GrowButtons id={id} visible={selected && !editing && !block.locked && !dragging} />
-      <ContextBar id={id} block={block} hidden={editing || block.locked || dragging} />
+      <GrowButtons id={id} visible={tools && !block.locked && !dragging} />
+      <ContextBar id={id} block={block} hidden={!tools || block.locked || dragging} />
     </div>
   );
 }
@@ -169,7 +171,7 @@ export function BlockNode({ id, data, selected, dragging }: NodeProps<BlockNodeT
  * Os cantos mudam o tamanho; arrastar um bloco para fora solta ele, e para dentro põe nela.
  */
 export function FrameNode({ id, data, selected, dragging }: NodeProps<FrameNodeType>) {
-  const { editingId, startEditing, stopEditing, updateFrame } = useCanvas();
+  const { editingId, startEditing, stopEditing, updateFrame, quiet } = useCanvas();
   const editing = editingId === id;
   const { frame } = data;
   return (
@@ -204,9 +206,12 @@ export function FrameNode({ id, data, selected, dragging }: NodeProps<FrameNodeT
           </span>
         </EditableText>
       </div>
-      <SideHandles visible={selected} />
-      <CornerResizers id={id} visible={selected && !editing && !frame.locked && !dragging} />
-      <ContextBar id={id} hidden={editing || frame.locked || dragging} />
+      <SideHandles visible={selected && !quiet} />
+      <CornerResizers
+        id={id}
+        visible={selected && !editing && !frame.locked && !dragging && !quiet}
+      />
+      <ContextBar id={id} hidden={editing || frame.locked || dragging || quiet} />
     </div>
   );
 }

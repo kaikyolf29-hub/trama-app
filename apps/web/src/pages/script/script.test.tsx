@@ -116,6 +116,24 @@ describe('Roteiro (tela 3)', () => {
     expect(within(fluxos).getByRole('link', { name: 'Thumbnail do vídeo 12' })).toBeDefined();
   });
 
+  it('modo foco: só o título e o texto; Ctrl+. e "Sair do foco" voltam', async () => {
+    open([episode()]);
+    await screen.findByRole('textbox', { name: 'Texto do roteiro' });
+    fireEvent.click(screen.getByRole('button', { name: 'Modo foco' }));
+    expect(screen.queryByRole('navigation', { name: 'Principal' })).toBeNull();
+    expect(screen.queryByRole('complementary', { name: 'Cenas no fluxo' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Duração alvo' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Criar no quadro' })).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Título do roteiro' })).toBeDefined();
+    expect(screen.getByRole('textbox', { name: 'Texto do roteiro' })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Sair do foco' }));
+    expect(screen.getByRole('complementary', { name: 'Cenas no fluxo' })).toBeDefined();
+    fireEvent.keyDown(window, { key: '.', ctrlKey: true });
+    expect(screen.queryByRole('complementary', { name: 'Cenas no fluxo' })).toBeNull();
+    fireEvent.keyDown(window, { key: '.', ctrlKey: true });
+    expect(screen.getByRole('navigation', { name: 'Principal' })).toBeDefined();
+  });
+
   it('salva sozinho a duração alvo e o título, com a revisão certa', async () => {
     const fake = open([episode()]);
     fireEvent.change(await screen.findByRole('textbox', { name: 'Duração alvo' }), {

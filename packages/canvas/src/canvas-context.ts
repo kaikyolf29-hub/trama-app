@@ -10,6 +10,11 @@ export interface CanvasActions {
   editingId: string | null;
   /** O nó selecionado, quando é um só (os "+" do mapa mental só aparecem nele). */
   soleSelectedId: string | null;
+  /**
+   * A interface está oculta (gravar uma aula, apresentar ao vivo): os nós ficam sem barra de
+   * contexto, cantos, pontos e "+".
+   */
+  quiet: boolean;
   startEditing: (id: string) => void;
   stopEditing: () => void;
   updateBlock: (next: Block) => void;
