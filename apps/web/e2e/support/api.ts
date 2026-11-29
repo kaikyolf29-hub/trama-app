@@ -5,7 +5,11 @@ import {
   applyProfileUpdate,
   createAnyProjectRequestSchema,
   createEmptyFlow,
+  createEmptyPage,
   createEmptyScript,
+  applyPageOperation,
+  pageOperationSchema,
+  PageOperationError,
   createLessonRequestSchema,
   createNoteRequestSchema,
   createNotebookRequestSchema,
@@ -35,6 +39,8 @@ import {
   type SaveScriptRequest,
   type ScriptContent,
   type ScriptProject,
+  type PageOperationInput,
+  type PageProject,
 } from '@trama/core';
 import type { Page, Route } from '@playwright/test';
 import { sampleEstimate, sampleResponses } from '../../src/test/ai-samples';
@@ -80,6 +86,8 @@ export class FakeApi {
     emailPreferences: { ...DEFAULT_EMAIL_PREFERENCES },
   };
   readonly calls: ApiCall[] = [];
+  /** As operações de página que a tela mandou, na ordem. */
+  readonly pageOps: { id: string; operation: PageOperationInput }[] = [];
   /** Links só para leitura (`/projects/:id/share` e o público `/share/:token`). */
   readonly shares = new Map<string, { token: string; createdAt: string }>();
   /** IA: o que a pessoa escolheu em Configurações e as chaves guardadas. */
@@ -147,6 +155,41 @@ export class FakeApi {
     };
     this.projects.set(project.id, project);
     return project;
+  }
+
+  /** Cria uma página de projeto já existente na "conta". */
+  seedPage(input: Partial<PageProject> = {}): PageProject {
+    const at = this.now();
+    const project: PageProject = {
+      id: crypto.randomUUID(),
+      kind: 'page',
+      title: 'Jogo de plataforma',
+      status: 'draft',
+      driveFileId: null,
+      revision: 1,
+      createdAt: at,
+      updatedAt: at,
+      content: createEmptyPage(),
+      ...input,
+    };
+    this.projects.set(project.id, project);
+    return project;
+  }
+
+  /**
+   * Uma mudança na página feita "por fora", como a IA pelo conector: aplica com o autor dela e
+   * sobe a revisão, sem passar pela tela (a página aberta tem de mostrar sozinha).
+   */
+  pageFromAi(id: string, operation: PageOperationInput, name = 'Claude Code'): PageProject {
+    const project = this.projects.get(id);
+    if (project?.kind !== 'page') throw new Error('sem a página');
+    const content = applyPageOperation(project.content, pageOperationSchema.parse(operation), {
+      now: this.now(),
+      author: { kind: 'ai', name },
+    });
+    const saved = { ...project, content, revision: project.revision + 1, updatedAt: this.now() };
+    this.projects.set(id, saved);
+    return saved;
   }
 
   /** Põe um evento na Agenda da "conta". Sem projeto, é uma anotação feita à mão. */
@@ -279,6 +322,31 @@ export class FakeApi {
 
   private error(route: Route, status: number, message: string) {
     return this.json(route, status, { error: message });
+  }
+
+  /** `POST /projects/:id/page`: uma operação, aplicada como na API, com "Você" como autor. */
+  private handlePage(route: Route, id: string, body: unknown) {
+    const project = this.projects.get(id);
+    if (!project) return this.error(route, 404, 'Projeto não encontrado.');
+    if (project.kind !== 'page') return this.error(route, 400, 'Este projeto não é uma página.');
+    const parsed = pageOperationSchema.safeParse(body);
+    if (!parsed.success) return this.error(route, 400, 'Mudança inválida na página.');
+    this.pageOps.push({ id, operation: parsed.data });
+    try {
+      const content = applyPageOperation(project.content, parsed.data, {
+        now: this.now(),
+        author: { kind: 'person', name: 'Você' },
+      });
+      const saved =
+        content === project.content
+          ? project
+          : { ...project, content, revision: project.revision + 1, updatedAt: this.now() };
+      this.projects.set(id, saved);
+      return this.json(route, 200, saved);
+    } catch (error) {
+      if (error instanceof PageOperationError) return this.error(route, 409, error.message);
+      throw error;
+    }
   }
 
   private handleAi(route: Route, method: string, path: string, body: unknown) {
@@ -565,6 +633,9 @@ export class FakeApi {
     }
     if (path === '/account/profile') return this.handleAccount(route, method, body);
 
+    const pageMatch = /^\/projects\/([^/]+)\/page$/.exec(path);
+    if (pageMatch && method === 'POST') return this.handlePage(route, pageMatch[1] ?? '', body);
+
     const match = /^\/projects(?:\/([^/]+))?$/.exec(path);
     if (!match) return this.error(route, 404, 'Rota não encontrada.');
     const id = match[1];
@@ -586,19 +657,20 @@ export class FakeApi {
       }
       if (method === 'POST') {
         const parsed = createAnyProjectRequestSchema.safeParse(body);
-        // O site cria cadernos pelo POST /notebooks; aqui, só fluxo e roteiro.
-        // Páginas de projeto ainda não têm tela nesta API falsa (chegam com a tela delas).
-        if (!parsed.success || parsed.data.kind === 'notebook' || parsed.data.kind === 'page') {
+        // O site cria cadernos pelo POST /notebooks; aqui, fluxo, roteiro e página.
+        if (!parsed.success || parsed.data.kind === 'notebook') {
           return this.error(route, 400, 'Pedido inválido.');
         }
         const request = parsed.data;
         const project =
-          request.kind === 'script'
-            ? this.seedScript({
-                title: request.title,
-                content: request.content ?? createEmptyScript(),
-              })
-            : this.seed({ title: request.title, content: request.content ?? createEmptyFlow() });
+          request.kind === 'page'
+            ? this.seedPage({ title: request.title, content: request.content ?? createEmptyPage() })
+            : request.kind === 'script'
+              ? this.seedScript({
+                  title: request.title,
+                  content: request.content ?? createEmptyScript(),
+                })
+              : this.seed({ title: request.title, content: request.content ?? createEmptyFlow() });
         return this.json(route, 201, project);
       }
       return this.error(route, 405, 'Método não permitido.');

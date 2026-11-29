@@ -1,4 +1,7 @@
 import {
+  pageProjectSchema,
+  type PageOperationInput,
+  type PageProject,
   projectSchema,
   projectSummarySchema,
   saveProjectResponseSchema,
@@ -30,6 +33,8 @@ export interface ProjectsApi {
     request: SaveProjectRequest | SaveScriptRequest,
     options?: { keepalive?: boolean },
   ): Promise<SaveProjectResponse>;
+  /** Uma mudança na página de projeto (`POST /projects/:id/page`); devolve a página como ficou. */
+  pageOperation(id: string, operation: PageOperationInput): Promise<PageProject>;
 }
 
 /**
@@ -62,6 +67,11 @@ export function createProjectsApi(config: {
         body: JSON.stringify(request),
         // Ao fechar a aba, o navegador termina o pedido mesmo depois de a página sair.
         ...(options?.keepalive ? { keepalive: true } : {}),
+      }),
+    pageOperation: (id, operation) =>
+      call(`/projects/${encodeURIComponent(id)}/page`, pageProjectSchema, {
+        method: 'POST',
+        body: JSON.stringify(operation),
       }),
   };
 }

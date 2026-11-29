@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createAnyProjectRequestSchema, createProjectRequestSchema } from '../api';
+import { createEmptyPage } from '../page';
 import { flowContentSchema } from '../flow';
 import { GRID_SIZE } from '../geometry';
 import {
@@ -196,11 +197,16 @@ describe('modelos de início', () => {
 });
 
 describe('modelos da tela Início (fluxo ou roteiro)', () => {
-  it('têm a ordem da tela 4 e só o "Roteiro de vídeo" cria um roteiro', () => {
-    expect(projectTemplates.map((item) => item.id)).toEqual(flowTemplates.map((item) => item.id));
+  it('a página de projeto vem primeiro, depois a ordem da tela 4; só o roteiro cria roteiro', () => {
+    expect(projectTemplates.map((item) => item.id)).toEqual([
+      'page',
+      ...flowTemplates.map((item) => item.id),
+    ]);
     expect(
       projectTemplates.filter((item) => item.kind === 'script').map((item) => item.id),
     ).toEqual(['script']);
+    expect(projectTemplates[0]).toMatchObject({ kind: 'page', title: 'Página de projeto' });
+    expect(projectTemplates[0]?.content()).toEqual(createEmptyPage());
   });
 
   it.each(projectTemplates.map((item) => [item.id, item] as const))(

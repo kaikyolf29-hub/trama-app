@@ -2,14 +2,14 @@ import { projectTemplates } from '@trama/core';
 import { expect, test } from './support/fixtures';
 
 test.describe('tela Início: modelos', () => {
-  test('mostra a saudação, os oito modelos e a lista vazia', async ({ page, api, signIn }) => {
+  test('mostra a saudação, os nove modelos e a lista vazia', async ({ page, api, signIn }) => {
     await signIn();
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Ana');
     for (const template of projectTemplates) {
       await expect(page.getByRole('button', { name: new RegExp(template.title) })).toBeVisible();
     }
-    expect(projectTemplates).toHaveLength(8);
+    expect(projectTemplates).toHaveLength(9);
     await expect(page.getByText('Nenhum projeto ainda')).toBeVisible();
     expect(api.projects.size).toBe(0);
   });
@@ -37,6 +37,17 @@ test.describe('tela Início: modelos', () => {
           template.content().scenes[0]?.title ?? '',
         );
         await expect(page.getByRole('status').filter({ hasText: 'Salvo' })).toBeVisible();
+        return;
+      }
+
+      if (template.kind === 'page') {
+        // A página abre com o título, o que falta (vazio) e as atualizações.
+        expect(project?.kind).toBe('page');
+        await expect(page.getByRole('textbox', { name: 'Título da página' })).toHaveValue(
+          template.projectTitle,
+        );
+        await expect(page.getByRole('heading', { name: /O que falta/ })).toBeVisible();
+        await expect(page.getByRole('heading', { name: /Atualizações/ })).toBeVisible();
         return;
       }
 

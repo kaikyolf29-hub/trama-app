@@ -7,6 +7,7 @@ import {
   type FlowContentInput,
 } from '../flow';
 import type { ProjectKind } from '../project';
+import { createEmptyPage, type PageContent } from '../page';
 import type { ScriptContent } from '../script';
 import { lessonTemplateContent } from './lesson';
 import { mindmapTemplateContent } from './mindmap';
@@ -166,23 +167,50 @@ export const scriptTemplate: ScriptTemplate = {
   content: scriptDocTemplateContent,
 };
 
-/** Modelo da tela Início: cria um fluxo ou, no caso do roteiro, um projeto `script`. */
-export type ProjectTemplate = FlowTemplate | ScriptTemplate;
+/**
+ * A página de projeto: o que falta e as atualizações, que a IA conectada pelo MCP vai anotando.
+ * Nasce vazia; quem enche é a pessoa (ou a IA dela).
+ */
+export interface PageTemplate {
+  id: 'page';
+  title: string;
+  description: string;
+  kind: 'page';
+  projectTitle: string;
+  content: () => PageContent;
+}
+
+export const pageTemplate: PageTemplate = {
+  id: 'page',
+  title: 'Página de projeto',
+  description: 'O que falta e as atualizações; a sua IA anota',
+  kind: 'page',
+  projectTitle: 'Novo projeto',
+  content: createEmptyPage,
+};
+
+/** Modelo da tela Início: cria um fluxo, um roteiro (`script`) ou uma página (`page`). */
+export type ProjectTemplate = FlowTemplate | ScriptTemplate | PageTemplate;
 
 /**
- * Os modelos da tela Início, na ordem da tela 4. É a lista de `flowTemplates` com o "Roteiro de
- * vídeo" criando um roteiro em texto (tela 3); a versão em quadro dele continua em
- * `flowTemplates`.
+ * Os modelos da tela Início: a página de projeto primeiro (a função principal, pedido de 29 nov
+ * 2026) e depois a lista de `flowTemplates`, com o "Roteiro de vídeo" criando um roteiro em texto
+ * (tela 3); a versão em quadro dele continua em `flowTemplates`.
  */
-export const projectTemplates: readonly ProjectTemplate[] = flowTemplates.map(
-  (item): ProjectTemplate => (item.id === 'script' ? scriptTemplate : item),
-);
+export const projectTemplates: readonly ProjectTemplate[] = [
+  pageTemplate,
+  ...flowTemplates.map((item): ProjectTemplate => (item.id === 'script' ? scriptTemplate : item)),
+];
 
 /** O pedido de criar projeto (`POST /projects`) que parte de um modelo da tela Início. */
 export function createRequestFromProjectTemplate(
   template: ProjectTemplate,
 ): CreateAnyProjectRequest {
-  return template.kind === 'script'
-    ? { kind: 'script', title: template.projectTitle, content: template.content() }
-    : { kind: 'flow', title: template.projectTitle, content: template.content() };
+  if (template.kind === 'script') {
+    return { kind: 'script', title: template.projectTitle, content: template.content() };
+  }
+  if (template.kind === 'page') {
+    return { kind: 'page', title: template.projectTitle, content: template.content() };
+  }
+  return { kind: 'flow', title: template.projectTitle, content: template.content() };
 }

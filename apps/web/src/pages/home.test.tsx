@@ -74,7 +74,7 @@ const rowOf = (title: string) => {
 };
 
 describe('Início: modelos', () => {
-  it('mostra a saudação com o nome e os oito modelos; sem o Drive ligado, nada do Drive', async () => {
+  it('mostra a saudação com o nome e os nove modelos; sem o Drive ligado, nada do Drive', async () => {
     renderHome();
     expect(await screen.findByRole('heading', { level: 1 })).toHaveProperty(
       'textContent',

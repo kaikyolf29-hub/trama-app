@@ -109,6 +109,7 @@ export function AppSidebar({
 
       {projects && (
         <div className="hidden min-h-0 flex-col gap-4 overflow-y-auto md:flex">
+          <ProjectList title="Páginas" kind="page" projects={projects} />
           <ProjectList title="Fluxos" kind="flow" projects={projects} />
           <ProjectList title="Roteiros" kind="script" projects={projects} />
         </div>
