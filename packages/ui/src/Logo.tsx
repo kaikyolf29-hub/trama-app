@@ -1,9 +1,15 @@
 import { colors } from '../tokens';
 import { cn } from './cn';
 
-/** Caminho do "T" com serifa (docs/telas/8-marca.png). */
+/**
+ * O "T" no estilo das letras do GTA (pedido da pessoa dona do projeto, 29 nov 2026): grosso,
+ * com as pontas da barra abertas como serifas de cartaz, contorno preto pesado e sombra dura.
+ * A haste termina no ponto de conexão do Trama. Desenhado aqui, sem a fonte nem a marca do jogo.
+ */
 const T_PATH =
-  'M12 12 H34 V19 H32.4 C32.2 17.2 31.4 16.3 29.6 16.2 H25 V28 H21 V16.2 H16.4 C14.6 16.3 13.8 17.2 13.6 19 H12 Z';
+  'M9.2 8.4 Q22.5 10.2 35.8 8.4 L36.6 20.2 L32.6 17.8 H27.6 V27.8 H17.4 V17.8 H12.4 L8.4 20.2 Z';
+/** Onde a sombra dura cai (para a direita e para baixo, como nos cartazes). */
+const SHADOW = 'translate(1.4 1.4)';
 
 interface LogoMarkProps {
   /** Lado em px. */
@@ -14,10 +20,15 @@ interface LogoMarkProps {
 }
 
 /**
- * O símbolo: um "T" com serifa terminando num ponto de conexão, num bloco com borda e
- * sombra dura, no espírito do Notion. Só preto e branco.
+ * O símbolo: o "T" grosso, com contorno e sombra dura, num painel de borda grossa (como os
+ * quadros das capas do jogo), terminando num ponto de conexão. Só preto e branco.
  */
 export function LogoMark({ size = 32, className, title }: LogoMarkProps) {
+  const outline = {
+    stroke: colors.brandShadow,
+    strokeWidth: 1.7,
+    strokeLinejoin: 'round' as const,
+  };
   return (
     <svg
       viewBox="0 0 48 48"
@@ -28,20 +39,29 @@ export function LogoMark({ size = 32, className, title }: LogoMarkProps) {
       aria-label={title}
       aria-hidden={title ? undefined : true}
     >
-      <rect x="3" y="6" width="40" height="39" rx="9" fill={colors.brandShadow} />
+      {/* O painel: sombra dura e borda grossa, de canto quase reto. */}
+      <rect x="4" y="4" width="42" height="42" rx="3" fill={colors.brandShadow} />
       <rect
-        x="3"
-        y="3"
-        width="40"
-        height="39"
-        rx="9"
+        x="1.5"
+        y="1.5"
+        width="42"
+        height="42"
+        rx="3"
         fill={colors.brandPaper}
         stroke={colors.brandShadow}
-        strokeWidth="2"
+        strokeWidth="2.2"
       />
-      <path d={T_PATH} fill={colors.brandInk} />
-      <circle cx="23" cy="32.5" r="4.2" fill={colors.brandInk} />
-      <circle cx="23" cy="32.5" r="1.6" fill={colors.brandPaper} />
+      {/* A sombra da letra e do ponto. */}
+      <g transform={SHADOW} fill={colors.brandShadow} {...outline}>
+        <path d={T_PATH} />
+        <circle cx="22.5" cy="32.4" r="4.4" />
+      </g>
+      {/* A letra e o ponto, claros, com o contorno pesado. */}
+      <g fill={colors.brandPaper} {...outline}>
+        <path d={T_PATH} />
+        <circle cx="22.5" cy="32.4" r="4.4" />
+      </g>
+      <circle cx="22.5" cy="32.4" r="1.5" fill={colors.brandInk} />
     </svg>
   );
 }

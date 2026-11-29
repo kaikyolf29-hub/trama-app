@@ -8,8 +8,13 @@ import {
   aiOrganizeResponseSchema,
   aiOutputToFlow,
   aiSettingsResponseSchema,
+  aiTidyResponseSchema,
+  createEmptyFlow,
+  flowContentSchema,
+  flowOutline,
   type AiProvider as AiProviderId,
 } from '@trama/core';
+import { videoFlowExample } from '@trama/core/fixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Identity } from '../account/identity';
 import { createVault } from '../drive/vault';
@@ -458,6 +463,44 @@ describe('API de IA: organizar', () => {
     const response = await send('POST', '/ai/organize', { text: 'oi', format: 'flow' });
     expect(response.status).toBe(500);
     expect(JSON.stringify(await response.json())).not.toContain('secreto');
+  });
+});
+
+describe('API de IA: arrumar o quadro', () => {
+  const board = flowContentSchema.parse(videoFlowExample);
+
+  it('manda o resumo do quadro como "tidy" e devolve grupos e sugestões validados', async () => {
+    const { saveKey, choose, send, fake } = setup();
+    await saveKey();
+    await choose();
+    const response = await send('POST', '/ai/tidy', { flow: board });
+    expect(response.status).toBe(200);
+    const result = aiTidyResponseSchema.parse(await response.json());
+    expect(result).toMatchObject({ provider: 'anthropic', model: 'claude-haiku-5-5' });
+    expect(result.output.groups.length).toBeGreaterThan(0);
+    const call = fake.calls.organize.at(-1);
+    expect(call).toMatchObject({ format: 'tidy', model: 'claude-haiku-5-5', effort: 'fast' });
+    expect(call?.text).toBe(flowOutline(board));
+  });
+
+  it('recusa quadro inválido ou vazio, e pede as preferências antes', async () => {
+    const { saveKey, choose, send } = setup();
+    expect((await send('POST', '/ai/tidy', { flow: { blocks: 3 } })).status).toBe(400);
+    const empty = await send('POST', '/ai/tidy', { flow: createEmptyFlow() });
+    expect(empty.status).toBe(400);
+    expect(await empty.json()).toEqual({
+      error: 'O quadro está vazio: ainda não há o que arrumar.',
+    });
+    const noSettings = await send('POST', '/ai/tidy', { flow: board });
+    expect(await noSettings.json()).toMatchObject({ code: 'no_settings' });
+    await choose();
+    await saveKey();
+    expect((await send('POST', '/ai/tidy', { flow: board })).status).toBe(200);
+  });
+
+  it('exige login', async () => {
+    const { send } = setup();
+    expect((await send('POST', '/ai/tidy', { flow: board }, null)).status).toBe(401);
   });
 });
 

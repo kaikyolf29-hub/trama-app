@@ -3,9 +3,13 @@ import { flowPrompt } from './flow.v1';
 import { planPrompt } from './plan.v1';
 import { promptPrompt } from './prompt.v1';
 import { scriptPrompt } from './script.v1';
+import { tidyPrompt } from './tidy.v1';
 
-export { wrapSpeech, type OrganizePrompt } from './shared';
-export { flowPrompt, planPrompt, promptPrompt, scriptPrompt };
+export { wrapBoard, wrapSpeech, type OrganizePrompt } from './shared';
+export { flowPrompt, planPrompt, promptPrompt, scriptPrompt, tidyPrompt };
+
+/** O prompt em uso para arrumar um quadro que já existe. */
+export const TIDY_PROMPT = tidyPrompt;
 
 /** O prompt em uso de cada formato. Para trocar a versão, aponte para o arquivo novo. */
 export const ORGANIZE_PROMPTS = {

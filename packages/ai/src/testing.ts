@@ -1,5 +1,5 @@
 import type { AiModel, AiProvider as AiProviderId } from '@trama/core';
-import { flowPrompt, promptPrompt, scriptPrompt } from '../prompts';
+import { flowPrompt, promptPrompt, scriptPrompt, tidyPrompt } from '../prompts';
 import { messages, type AiError } from './errors';
 import type { AiProvider, Estimate, OrganizeParams, OrganizeResult } from './types';
 
@@ -97,6 +97,9 @@ export function createFakeProvider(
       }
       if (params.format === 'script') {
         return Promise.resolve({ format: 'script', output: scriptPrompt.example.output, usage });
+      }
+      if (params.format === 'tidy') {
+        return Promise.resolve({ format: 'tidy', output: tidyPrompt.example.output, usage });
       }
       return Promise.resolve({ format: params.format, output: flowPrompt.example.output, usage });
     },
