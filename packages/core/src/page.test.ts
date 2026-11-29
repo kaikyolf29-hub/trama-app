@@ -156,6 +156,44 @@ describe('página de projeto', () => {
     expect(() => run(noneDone, { op: 'add_tasks', texts: ['Mais uma'] })).toThrow(/500 tarefas/);
   });
 
+  it('quem pede escolhe os ids das tarefas e da atualização novas (o site marca antes de a API responder)', () => {
+    const page = run(
+      createEmptyPage(),
+      { op: 'add_tasks', texts: ['Fase 1', 'Fase 2'], ids: ['tarefa-a', 'tarefa-b'] },
+      { op: 'set_task', taskId: 'tarefa-a', done: true },
+      { op: 'add_update', text: 'Comecei.', id: 'nota-a' },
+      { op: 'remove_update', updateId: 'nota-a' },
+    );
+    expect(page.tasks.map((task) => [task.id, task.done])).toEqual([
+      ['tarefa-a', true],
+      ['tarefa-b', false],
+    ]);
+    expect(page.updates).toEqual([]);
+  });
+
+  it('o mesmo pedido de novo (a rede caiu e o site reenviou) não duplica nada', () => {
+    const add: PageOperationInput = { op: 'add_tasks', texts: ['Fase 1'], ids: ['tarefa-a'] };
+    const note: PageOperationInput = { op: 'add_update', text: 'Comecei.', id: 'nota-a' };
+    const once = run(createEmptyPage(), add, note);
+    // Mesmo com a tarefa já feita (o texto não conta mais como repetido), o id manda.
+    const marked = run(once, { op: 'set_task', taskId: 'tarefa-a', done: true });
+    expect(run(marked, add, note)).toEqual(marked);
+  });
+
+  it('ids escolhidos: um por texto, sem repetir', () => {
+    expect(
+      pageOperationSchema.safeParse({ op: 'add_tasks', texts: ['a', 'b'], ids: ['x'] }).success,
+    ).toBe(false);
+    expect(
+      pageOperationSchema.safeParse({ op: 'add_tasks', texts: ['a', 'b'], ids: ['x', 'x'] })
+        .success,
+    ).toBe(false);
+    expect(
+      pageOperationSchema.safeParse({ op: 'add_tasks', texts: ['a', 'b'], ids: ['x', 'y'] })
+        .success,
+    ).toBe(true);
+  });
+
   it('ids repetidos não passam pelo contrato', () => {
     const task = {
       id: 'x',

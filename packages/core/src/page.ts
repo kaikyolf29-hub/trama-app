@@ -103,11 +103,23 @@ export function createEmptyPage(): PageContent {
 
 /** Uma mudança na página. A API aplica uma por vez, na revisão mais nova (`POST /projects/:id/page`). */
 export const pageOperationSchema = z.discriminatedUnion('op', [
-  z.object({
-    op: z.literal('add_tasks'),
-    texts: z.array(pageTaskTextSchema).min(1).max(PAGE_LIMITS.tasksPerCall),
-    author: pageAuthorSchema.optional(),
-  }),
+  z
+    .object({
+      op: z.literal('add_tasks'),
+      texts: z.array(pageTaskTextSchema).min(1).max(PAGE_LIMITS.tasksPerCall),
+      /**
+       * Os ids das tarefas novas, um por texto, escolhidos por quem pede: o site manda os que já
+       * mostra, para a pessoa marcar uma tarefa antes de a API responder. Sem eles, a API cria.
+       */
+      ids: z.array(idSchema).max(PAGE_LIMITS.tasksPerCall).optional(),
+      author: pageAuthorSchema.optional(),
+    })
+    .refine(
+      (op) =>
+        op.ids === undefined ||
+        (op.ids.length === op.texts.length && new Set(op.ids).size === op.ids.length),
+      { message: 'Um id por tarefa, sem repetir.', path: ['ids'] },
+    ),
   z
     .object({
       op: z.literal('set_task'),
@@ -122,6 +134,8 @@ export const pageOperationSchema = z.discriminatedUnion('op', [
   z.object({
     op: z.literal('add_update'),
     text: pageUpdateTextSchema,
+    /** O id da atualização, escolhido por quem pede (como os `ids` de `add_tasks`). */
+    id: idSchema.optional(),
     author: pageAuthorSchema.optional(),
   }),
   z.object({ op: z.literal('remove_update'), updateId: idSchema }),
@@ -165,11 +179,20 @@ function taskIndex(page: PageContent, taskId: string): number {
   return index;
 }
 
+/** Todos os ids da página (tarefas e atualizações dividem o mesmo espaço de ids). */
+function pageIds(page: PageContent): Set<string> {
+  return new Set([
+    ...page.tasks.map((task) => task.id),
+    ...page.updates.map((update) => update.id),
+  ]);
+}
+
 /**
  * Aplica uma operação e devolve a página nova (sem mexer na de entrada). Tarefa repetida (o mesmo
  * texto de uma que ainda falta) não entra de novo: uma IA que manda a lista toda outra vez não
- * duplica nada. Quando passa do limite, saem primeiro as tarefas feitas mais antigas; as
- * atualizações mais antigas saem sozinhas.
+ * duplica nada. Um id escolhido que já está na página também não: é o mesmo pedido chegando de
+ * novo. Quando passa do limite, saem primeiro as tarefas feitas mais antigas; as atualizações
+ * mais antigas saem sozinhas.
  */
 export function applyPageOperation(
   page: PageContent,
@@ -182,13 +205,18 @@ export function applyPageOperation(
       const pending = new Set(
         page.tasks.filter((task) => !task.done).map((task) => fold(task.text)),
       );
+      const known = pageIds(page);
       const fresh: PageTask[] = [];
-      for (const text of operation.texts) {
+      for (const [index, text] of operation.texts.entries()) {
+        const chosen = operation.ids?.[index];
+        if (chosen !== undefined && known.has(chosen)) continue;
         const key = fold(text);
         if (pending.has(key)) continue;
         pending.add(key);
+        const id = chosen ?? newId();
+        known.add(id);
         fresh.push({
-          id: newId(),
+          id,
           text: text.trim(),
           done: false,
           doneAt: null,
@@ -235,8 +263,9 @@ export function applyPageOperation(
       return { ...page, tasks: page.tasks.filter((_, i) => i !== index) };
     }
     case 'add_update': {
+      if (operation.id !== undefined && pageIds(page).has(operation.id)) return page;
       const update: PageUpdate = {
-        id: newId(),
+        id: operation.id ?? newId(),
         at: context.now,
         author: operation.author ?? context.author,
         text: operation.text.trim(),
