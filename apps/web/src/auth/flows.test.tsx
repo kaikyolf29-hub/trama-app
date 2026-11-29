@@ -56,6 +56,8 @@ describe('entrar', () => {
     type('Senha', 'senha-boa-1');
     submit('Entrar');
     expect(await screen.findByRole('heading', { name: /, Ana$/ })).toBeDefined();
+    // O e-mail fica no menu da conta, no alto da barra lateral (como no Notion).
+    submit('Menu da conta');
     expect(screen.getByText('ana@exemplo.com')).toBeDefined();
   });
 
@@ -183,7 +185,8 @@ describe('sair', () => {
     auth.signInAs('ana@exemplo.com');
     renderAt('/', auth);
     await screen.findByRole('heading', { name: /, Ana$/ });
-    submit('Sair');
+    submit('Menu da conta');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sair' }));
     expect(await screen.findByRole('heading', { name: 'Entrar no Trama' })).toBeDefined();
   });
 });

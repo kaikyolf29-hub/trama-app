@@ -1,4 +1,3 @@
-import '@fontsource-variable/inter';
 import '@fontsource-variable/lora';
 import '@fontsource-variable/jetbrains-mono';
 import '@fontsource-variable/caveat';

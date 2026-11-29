@@ -83,7 +83,8 @@ test.describe('entrar', () => {
     await mockSupabaseAuth(page);
     await signIn();
     await page.goto('/');
-    await page.getByRole('button', { name: 'Sair' }).click();
+    await page.getByRole('button', { name: 'Menu da conta' }).click();
+    await page.getByRole('menuitem', { name: 'Sair' }).click();
     await expect(page).toHaveURL(/\/entrar/);
   });
 });
