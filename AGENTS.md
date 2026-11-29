@@ -131,7 +131,9 @@ Glossário (a interface fala português; o código, inglês):
 
 - O quadro vem primeiro; criar um fluxo leva no máximo 3 cliques.
 - Preto e branco, sem degradê, sem brilho, sem emoji. Cor só para dar significado: seleção,
-  concluído, notas.
+  concluído, notas. A única exceção é o painel do logo (`LogoMark`), com o degradê de Vice City
+  (rosa, roxo e azul, tokens `brandSunset`, `brandDusk` e `brandSea`; `docs/DECISIONS.md`,
+  29 nov 2026).
 - Toda cor vem de `packages/ui/tokens.ts`. O lint recusa hex fora de lá (no código e no CSS) e
   emoji no código de interface; as regras e os testes delas estão em `tooling/`.
 - Espaçamento em múltiplos de 8 px; animações de ~150 ms; sombra discreta só em blocos e menus
@@ -140,7 +142,7 @@ Glossário (a interface fala português; o código, inglês):
 
 ## O que nunca fazer
 
-- Cor fora dos tokens, degradê ou emoji na interface.
+- Cor fora dos tokens, degradê (fora o painel do logo) ou emoji na interface.
 - Segredo no código, em log ou em commit. O repositório só tem o `.env.example`; os valores
   ficam nos painéis da Cloudflare, do Supabase e do GitHub.
 - Ler chave de IA fora do Worker da API ou devolvê-la ao navegador.
