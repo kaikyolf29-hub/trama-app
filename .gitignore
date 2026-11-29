@@ -1,6 +1,7 @@
 # Dependências e builds
 node_modules/
 dist/
+dist-desktop/
 .turbo/
 coverage/
 *.tsbuildinfo
@@ -10,12 +11,14 @@ coverage/
 supabase/.temp/
 supabase/.branches/
 
-# Segredos: só o .env.example entra no repositório. A exceção é apps/web/.env, que só tem
-# valores públicos (VITE_), que vão para o navegador de qualquer forma.
+# Segredos: só o .env.example entra no repositório. As exceções são apps/web/.env e
+# apps/web/.env.desktop (app de computador), que só têm valores públicos (VITE_), que vão para o
+# navegador de qualquer forma.
 .env
 .env.*
 !.env.example
 !apps/web/.env
+!apps/web/.env.desktop
 .dev.vars
 .dev.vars.*
 

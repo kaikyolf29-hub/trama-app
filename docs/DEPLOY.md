@@ -226,3 +226,19 @@ do primeiro deploy, e com o MCP Inspector (`npx @modelcontextprotocol/inspector`
   Conectores; revogar apaga a concessão e os tokens na hora.
 - No `pnpm dev`: `apps/mcp/.dev.vars` com `MCP_ENCRYPTION_KEY` e `TRAMA_API_URL`
   (`.env.example`); o Worker sobe em http://localhost:8788 (`pnpm --filter @trama/mcp dev`).
+
+## App de computador (etapa 4.3)
+
+O app (`apps/desktop`, Tauri 2) é o mesmo site, empacotado, falando com a API e o conector
+publicados (`apps/web/.env.desktop`). Nada a configurar em painel: a API e o conector já aceitam a
+origem do app (`tauri://localhost` no macOS e no Linux, `http://tauri.localhost` no Windows).
+
+- **Gerar os instaladores:** GitHub → Actions → "App de computador" → Run workflow (ou crie uma tag
+  `app-v0.1.0`). O workflow monta Windows (`.msi` e `.exe`), macOS (Apple e Intel, `.dmg`) e Linux
+  (`.deb`, `.rpm` e `.AppImage`) e anexa tudo a um rascunho de release, que você publica quando
+  quiser. Custa minutos do GitHub Actions (os de macOS contam 10 vezes): rode só quando houver
+  versão nova.
+- **Sem assinatura (paga):** na primeira vez, o Windows mostra "O Windows protegeu o computador"
+  (Mais informações → Executar assim mesmo) e o macOS pede para abrir pelo botão direito → Abrir.
+- **Local:** `pnpm --filter @trama/desktop app:bundle` gera o instalador do sistema em que roda
+  (precisa do Rust e, no Linux, das bibliotecas do `apps/desktop/README.md`).

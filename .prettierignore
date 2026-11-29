@@ -1,5 +1,8 @@
 pnpm-lock.yaml
 **/dist/
+**/dist-desktop/
+**/src-tauri/target/
+**/src-tauri/gen/
 **/coverage/
 **/.turbo/
 **/.wrangler/

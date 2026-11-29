@@ -9,6 +9,9 @@ import { TOKEN_FILE, UI_FILES, noEmoji, noHexColors } from './tooling/style-rule
 export default defineConfig([
   globalIgnores([
     '**/dist/',
+    '**/dist-desktop/',
+    '**/src-tauri/target/',
+    '**/src-tauri/gen/',
     '**/coverage/',
     '**/.turbo/',
     '**/.wrangler/',

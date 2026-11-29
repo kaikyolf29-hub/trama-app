@@ -40,5 +40,11 @@ export const stylelintConfig = {
   rules: {
     'color-no-hex': [true, { message: HEX_MESSAGE }],
   },
-  ignoreFiles: ['**/dist/**', '**/coverage/**', '**/node_modules/**'],
+  ignoreFiles: [
+    '**/dist/**',
+    '**/dist-desktop/**',
+    '**/src-tauri/target/**',
+    '**/coverage/**',
+    '**/node_modules/**',
+  ],
 };

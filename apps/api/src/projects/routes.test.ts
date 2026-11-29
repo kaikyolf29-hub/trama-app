@@ -343,6 +343,12 @@ describe('CORS', () => {
     expect(isAllowedOrigin('http://localhost:5173', {})).toBe(true);
   });
 
+  it('aceita o app de computador (Tauri) no macOS, no Linux e no Windows', () => {
+    expect(isAllowedOrigin('tauri://localhost', {})).toBe(true);
+    expect(isAllowedOrigin('http://tauri.localhost', {})).toBe(true);
+    expect(isAllowedOrigin('tauri://localhost.golpe.com', {})).toBe(false);
+  });
+
   it('recusa qualquer outro site', () => {
     expect(isAllowedOrigin('https://trama.outra.workers.dev', env)).toBe(false);
     expect(isAllowedOrigin('https://golpe.com', env)).toBe(false);
