@@ -29,6 +29,8 @@ export function createFakeProjects(initial: Project[] = []) {
   const saves: { id: string; request: SaveProjectRequest }[] = [];
   const scriptSaves: { id: string; request: SaveScriptRequest }[] = [];
   const pageOps: { id: string; operation: PageOperationInput }[] = [];
+  /** Enquanto existir, as operações de página esperam por ele (a rede lenta de `holdPage`). */
+  let pageGate: Promise<void> | null = null;
   const failures = new Map<Operation, string>();
   let counter = 0;
   // Sempre a partir de agora, para o que for editado aqui ficar mais recente que os projetos de teste.
@@ -152,7 +154,8 @@ export function createFakeProjects(initial: Project[] = []) {
         overwrote: request.baseRevision !== project.revision,
       });
     }),
-    pageOperation: vi.fn((id: string, operation: PageOperationInput) => {
+    pageOperation: vi.fn(async (id: string, operation: PageOperationInput) => {
+      if (pageGate) await pageGate;
       const error = failure('page');
       if (error) return Promise.reject(error);
       const project = projects.get(id);
@@ -197,6 +200,20 @@ export function createFakeProjects(initial: Project[] = []) {
     scriptSaves,
     /** As operações de página recebidas, na ordem. */
     pageOps,
+    /**
+     * Segura as respostas das operações de página, como uma rede lenta: nada volta até chamar a
+     * função devolvida.
+     */
+    holdPage() {
+      let release = () => {};
+      pageGate = new Promise<void>((resolve) => {
+        release = () => {
+          pageGate = null;
+          resolve();
+        };
+      });
+      return release;
+    },
     /**
      * Uma mudança feita "por fora" (a IA pelo conector), como no servidor: sobe a revisão sem
      * passar pela tela. Serve para testar a página se atualizando sozinha.
