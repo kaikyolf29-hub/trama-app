@@ -101,7 +101,7 @@ Glossário (a interface fala português; o código, inglês):
 
 | Na interface                                                             | No código                                                                |
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| fluxo / roteiro / caderno                                                | `flow` / `script` / `notebook` (`ProjectKind`)                           |
+| fluxo / roteiro / caderno / página                                       | `flow` / `script` / `notebook` / `page` (`ProjectKind`)                  |
 | bloco                                                                    | `Block`                                                                  |
 | texto, cartão, nota adesiva, forma, imagem, vídeo ou link, etapas, áudio | `text`, `card`, `sticky`, `shape`, `image`, `link`, `checklist`, `audio` |
 | selo de status ("Vídeo pronto")                                          | `StatusBadge` (campo `status` do cartão)                                 |

@@ -441,3 +441,7 @@ Não apague: escreva uma linha nova dizendo o que substitui.
 ## 29 nov 2026 — Logo de Vice City
 
 - 2026-11-29 · **Logo com o fundo de Vice City: o painel do `LogoMark` ganha um degradê do pôr do sol (rosa no alto, roxo no meio, azul embaixo; tokens `brandSunset`, `brandDusk` e `brandSea`), e o "T" continua claro, com o contorno preto pesado e a sombra dura. É o único degradê do Trama: o resto da interface continua preto e branco (o `AGENTS.md` registra a exceção). O favicon, o logo dos e-mails e os ícones do app de computador foram gerados de novo a partir do componente.** Motivo: pedido da pessoa dona do projeto ("a cor do GTA 6, o Vice City": azul, rosa e roxo).
+
+## 29 nov 2026 — Página do projeto (etapa 1 do pedido "Notion")
+
+- 2026-11-29 · **Tipo novo de projeto, a página (`page`), como uma página do Notion: ícone (de uma lista fixa, sem emoji), "sobre", o que falta (tarefas com a bolinha) e atualizações (linha do tempo com o autor: a pessoa ou a IA, pelo nome do cliente MCP). Toda mudança é uma operação pequena (`pageOperationSchema`), aplicada pela API na revisão mais nova; tarefa com o mesmo texto de uma que falta não entra de novo. Desenho e plano em `docs/superpowers/specs/2026-11-29-pagina-e-visual-design.md`.** Motivo: pedido da pessoa dona do projeto: a IA com que ela trabalha (Claude Code, Claude, ChatGPT) anota no Trama as atualizações e o que falta, e ela marca as tarefas como nos Lembretes do iPhone. Operações pequenas em vez de gravar a página inteira, para a IA e a pessoa poderem mexer ao mesmo tempo.

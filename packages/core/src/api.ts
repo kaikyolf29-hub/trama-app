@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { flowContentSchema } from './flow';
 import { notebookContentSchema } from './notebook';
+import { pageContentSchema, pageOperationSchema } from './page';
 import { projectKindSchema, projectTitleSchema } from './project';
 import { scriptContentSchema } from './script';
 import { dateTimeSchema, projectStatusSchema } from './status';
@@ -47,15 +48,29 @@ export const createNotebookProjectRequestSchema = z.object({
   content: notebookContentSchema.optional(),
 });
 
+/** Criar página de projeto: sem conteúdo, nasce sem tarefas nem atualizações. */
+export const createPageProjectRequestSchema = z.object({
+  kind: z.literal('page'),
+  title: projectTitleSchema.default('Sem título'),
+  content: pageContentSchema.optional(),
+});
+
 /**
- * Criar fluxo, roteiro ou caderno (`POST /projects`), escolhido por `kind`.
+ * Criar fluxo, roteiro, caderno ou página (`POST /projects`), escolhido por `kind`.
  * `createProjectRequestSchema` continua sendo só o de fluxo.
  */
 export const createAnyProjectRequestSchema = z.discriminatedUnion('kind', [
   createProjectRequestSchema,
   createScriptProjectRequestSchema,
   createNotebookProjectRequestSchema,
+  createPageProjectRequestSchema,
 ]);
+
+/**
+ * `POST /projects/:id/page`: uma mudança na página (`pageOperationSchema`), aplicada pela API na
+ * revisão mais nova. Responde com o projeto inteiro (`pageProjectSchema`).
+ */
+export const pageOperationRequestSchema = pageOperationSchema;
 
 /**
  * Renomear ou mudar o status (`PATCH /projects/:id`) sem mexer no conteúdo nem na revisão:
@@ -123,6 +138,7 @@ export type CreateProjectRequest = z.input<typeof createProjectRequestSchema>;
 export type CreateScriptProjectRequest = z.input<typeof createScriptProjectRequestSchema>;
 export type CreateNotebookProjectRequest = z.input<typeof createNotebookProjectRequestSchema>;
 export type CreateAnyProjectRequest = z.input<typeof createAnyProjectRequestSchema>;
+export type CreatePageProjectRequest = z.input<typeof createPageProjectRequestSchema>;
 export type SaveScriptRequest = z.infer<typeof saveScriptRequestSchema>;
 export type UpdateProjectRequest = z.infer<typeof updateProjectRequestSchema>;
 export type SaveProjectRequest = z.infer<typeof saveProjectRequestSchema>;

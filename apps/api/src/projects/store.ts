@@ -1,6 +1,7 @@
 import type {
   FlowContent,
   NotebookContent,
+  PageContent,
   ProjectKind,
   ProjectShare,
   ProjectStatus,
@@ -25,11 +26,12 @@ export interface StoredProject {
   content: unknown;
 }
 
-/** O que se cria: fluxo (o site) ou roteiro e caderno (o conector MCP). */
+/** O que se cria: fluxo, roteiro e página (o site e o conector MCP) e caderno (o conector). */
 export type NewProject =
   | { kind: 'flow'; title: string; content: FlowContent }
   | { kind: 'script'; title: string; content: ScriptContent }
-  | { kind: 'notebook'; title: string; content: NotebookContent };
+  | { kind: 'notebook'; title: string; content: NotebookContent }
+  | { kind: 'page'; title: string; content: PageContent };
 
 /**
  * Onde os projetos moram, do ponto de vista das rotas. A versão de verdade fala com o
