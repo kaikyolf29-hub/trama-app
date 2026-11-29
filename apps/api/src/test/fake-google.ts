@@ -37,6 +37,10 @@ export function createFakeGoogle() {
     omitRefreshToken: false,
     /** O Resend recusa o envio. */
     resendDown: false,
+    /** O remetente de teste do Resend: recusa quem não é a dona da conta (403). */
+    resendTestingOnly: false,
+    /** O domínio do remetente não está verificado (403, configuração nossa). */
+    resendUnverifiedDomain: false,
     email: 'ana@gmail.example',
   };
 
@@ -113,6 +117,27 @@ export function createFakeGoogle() {
     if (url.origin === 'https://api.resend.com' && url.pathname === '/emails') {
       if (auth !== 'Bearer re_chave') return json({ message: 'invalid key' }, 401);
       if (state.resendDown) return json({ message: 'boom' }, 500);
+      if (state.resendTestingOnly) {
+        return json(
+          {
+            statusCode: 403,
+            name: 'validation_error',
+            message:
+              'You can only send testing emails to your own email address (dona@exemplo.com). To send emails to other recipients, please verify a domain at resend.com/domains.',
+          },
+          403,
+        );
+      }
+      if (state.resendUnverifiedDomain) {
+        return json(
+          {
+            statusCode: 403,
+            name: 'validation_error',
+            message: 'The trama.test domain is not verified.',
+          },
+          403,
+        );
+      }
       emails.push((await request.json()) as SentEmail);
       return json({ id: 'email-1' });
     }

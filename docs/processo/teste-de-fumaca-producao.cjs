@@ -245,12 +245,20 @@ const password = 'Fumaca-' + Date.now() + '!x';
     await page.screenshot({ path: `${out}/8-estudos.png` });
   });
 
-  await step('agenda com criado e selo', async () => {
+  await step('agenda com cada evento: fluxo, selo, roteiro e caderno', async () => {
     await page.goto(SITE + '/agenda');
     await page.waitForTimeout(3000);
     await page.screenshot({ path: `${out}/9-agenda.png` });
-    const body = await page.locator('body').innerText();
-    if (!/criad/i.test(body)) throw new Error('não achei o evento "criado" na Agenda');
+    // Cada evento que o teste gerou, pelo nome (o selo aparece com o texto dele).
+    const missing = [];
+    for (const label of ['Fluxo criado', 'Vídeo pronto', 'Roteiro criado', 'Caderno criado']) {
+      try {
+        await page.getByText(label, { exact: true }).first().waitFor({ timeout: 10000 });
+      } catch {
+        missing.push(label);
+      }
+    }
+    if (missing.length > 0) throw new Error(`faltou na Agenda: ${missing.join(', ')}`);
   });
 
   await step('configuracoes', async () => {

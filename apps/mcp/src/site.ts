@@ -9,6 +9,7 @@ import {
   cleanClientName,
   mcpConnectorListSchema,
   mcpConsentDecisionSchema,
+  mcpConsentInfoRequestSchema,
   mcpConsentInfoSchema,
   mcpConsentResultSchema,
   mcpScopeSchema,
@@ -153,11 +154,16 @@ export function createSiteApp(deps: Deps) {
     }
   });
 
-  /** O que a tela de consentimento mostra. O bilhete é a prova de que o pedido passou pela biblioteca. */
-  app.get('/connect/info', async (c) => {
+  /**
+   * O que a tela de consentimento mostra. O bilhete é a prova de que o pedido passou pela
+   * biblioteca; ele vem no corpo (`POST`), nunca na URL, para não ficar nos registros de requisição.
+   */
+  app.post('/connect/info', async (c) => {
     const vault = await vaultFor(c.env.MCP_ENCRYPTION_KEY);
     if (!vault) return c.json(NOT_CONFIGURED, 503);
-    const ticket = await openTicket(vault, c.req.query('ticket') ?? '', c.var.deps.now());
+    const request = mcpConsentInfoRequestSchema.safeParse(await readJson(c));
+    if (!request.success) return c.json({ error: 'Pedido inválido.' }, 400);
+    const ticket = await openTicket(vault, request.data.ticket, c.var.deps.now());
     if (!ticket) return c.json(TICKET_EXPIRED, 410);
     return c.json(
       mcpConsentInfoSchema.parse({

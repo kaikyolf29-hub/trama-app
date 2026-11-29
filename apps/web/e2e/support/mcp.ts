@@ -1,4 +1,9 @@
-import { mcpConsentDecisionSchema, type McpConnector, type McpConsentInfo } from '@trama/core';
+import {
+  mcpConsentDecisionSchema,
+  mcpConsentInfoRequestSchema,
+  type McpConnector,
+  type McpConsentInfo,
+} from '@trama/core';
 import type { Page, Route } from '@playwright/test';
 
 /** Endereço do conector que o site usa no `vite build` (VITE_MCP_URL do apps/web/.env). */
@@ -66,8 +71,8 @@ export class FakeMcp {
       authorization: request.headers().authorization,
     });
 
-    if (url.pathname === '/connect/info') {
-      return url.searchParams.get('ticket') === 'bilhete-e2e'
+    if (url.pathname === '/connect/info' && request.method() === 'POST') {
+      return mcpConsentInfoRequestSchema.safeParse(body).data?.ticket === 'bilhete-e2e'
         ? this.json(route, 200, this.consent)
         : this.json(route, 410, {
             error: 'Este pedido venceu. Volte ao aplicativo e conecte de novo.',
