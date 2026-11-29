@@ -140,7 +140,7 @@ export function ConnectPage() {
   return (
     <AuthLayout
       title={`Permitir que ${info.clientName} use o seu Trama?`}
-      subtitle="Este aplicativo quer ler (e, se você deixar, criar) fluxos, roteiros e estudos na sua conta."
+      subtitle="Este aplicativo quer ler (e, se você deixar, escrever) as suas páginas, fluxos, roteiros e estudos."
     >
       <form noValidate onSubmit={(event) => void allow(event)} className="flex flex-col gap-5">
         <dl className="flex flex-col gap-3 text-sm">
