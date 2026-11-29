@@ -8,6 +8,8 @@ export {
   Bold as BoldIcon,
   Check as CheckIcon,
   CircleCheck as DoneIcon,
+  Eye as ShowIcon,
+  EyeOff as HideIcon,
   CirclePlus as CreatedIcon,
   BookOpen as StudyIcon,
   ChevronDown as ChevronDownIcon,

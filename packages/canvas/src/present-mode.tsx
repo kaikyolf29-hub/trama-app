@@ -171,6 +171,8 @@ function PresenterView({ flow, title, media, onExit }: PresenterProps) {
   const actions = useMemo<CanvasActions>(
     () => ({
       editingId: null,
+      soleSelectedId: null,
+      quiet: true,
       startEditing: noop,
       stopEditing: noop,
       // Só leitura: marcar uma etapa na aula não muda o fluxo.
@@ -182,6 +184,7 @@ function PresenterView({ flow, title, media, onExit }: PresenterProps) {
       setStep: noop,
       removeNode: noop,
       resized: noop,
+      grow: noop,
       resolveImage: media.resolveImage,
     }),
     [media, stepCount],

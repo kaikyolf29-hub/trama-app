@@ -1,4 +1,5 @@
 import { cn } from '@trama/ui';
+import { PlusIcon } from '@trama/ui/icons';
 import {
   Handle,
   NodeResizeControl,
@@ -83,11 +84,64 @@ function CornerResizers({
   );
 }
 
+const GROW_BUTTONS = [
+  {
+    direction: 'right',
+    label: 'Ideia ligada à direita (Tab)',
+    place: 'top-1/2 -right-11 -translate-y-1/2',
+  },
+  {
+    direction: 'left',
+    label: 'Ideia ligada à esquerda',
+    place: 'top-1/2 -left-11 -translate-y-1/2',
+  },
+  {
+    direction: 'below',
+    label: 'Ideia ao lado (Enter)',
+    place: 'left-1/2 -bottom-11 -translate-x-1/2',
+  },
+] as const;
+
+/**
+ * Os "+" em volta do bloco selecionado (mapa mental, como no Miro): um toque cria a próxima
+ * ideia ligada a ele, à direita, à esquerda ou embaixo. É o Tab e o Enter de quem está no
+ * celular. Ficam longe da borda, para não brigar com os pontos azuis das setas.
+ */
+function GrowButtons({ id, visible }: { id: string; visible: boolean }) {
+  const { grow, soleSelectedId } = useCanvas();
+  if (!visible || soleSelectedId !== id) return null;
+  return (
+    <>
+      {GROW_BUTTONS.map(({ direction, label, place }) => (
+        <button
+          key={direction}
+          type="button"
+          aria-label={label}
+          title={label}
+          onClick={(event) => {
+            event.stopPropagation();
+            grow(id, direction);
+          }}
+          className={cn(
+            'nodrag nopan absolute flex size-7 items-center justify-center rounded-full border border-border bg-floating text-text shadow-floating transition-colors',
+            'hover:border-selection hover:text-text-strong focus-visible:outline-2 focus-visible:outline-selection',
+            place,
+          )}
+        >
+          <PlusIcon size={14} aria-hidden />
+        </button>
+      ))}
+    </>
+  );
+}
+
 /** Um bloco no quadro. Clique duplo edita o texto. */
 export function BlockNode({ id, data, selected, dragging }: NodeProps<BlockNodeType>) {
-  const { editingId, startEditing } = useCanvas();
+  const { editingId, startEditing, quiet } = useCanvas();
   const editing = editingId === id;
   const { block } = data;
+  // Com a interface oculta, só o bloco: sem pontos, cantos, "+" nem barra.
+  const tools = selected && !editing && !quiet;
   return (
     <div
       onDoubleClick={() => {
@@ -100,13 +154,14 @@ export function BlockNode({ id, data, selected, dragging }: NodeProps<BlockNodeT
       )}
     >
       <BlockView block={block} editing={editing} />
-      <SideHandles visible={selected && !editing} />
+      <SideHandles visible={tools} />
       <CornerResizers
         id={id}
-        visible={selected && !editing && !block.locked && !dragging}
+        visible={tools && !block.locked && !dragging}
         keepAspectRatio={block.type === 'image'}
       />
-      <ContextBar id={id} block={block} hidden={editing || block.locked || dragging} />
+      <GrowButtons id={id} visible={tools && !block.locked && !dragging} />
+      <ContextBar id={id} block={block} hidden={!tools || block.locked || dragging} />
     </div>
   );
 }
@@ -116,7 +171,7 @@ export function BlockNode({ id, data, selected, dragging }: NodeProps<BlockNodeT
  * Os cantos mudam o tamanho; arrastar um bloco para fora solta ele, e para dentro põe nela.
  */
 export function FrameNode({ id, data, selected, dragging }: NodeProps<FrameNodeType>) {
-  const { editingId, startEditing, stopEditing, updateFrame } = useCanvas();
+  const { editingId, startEditing, stopEditing, updateFrame, quiet } = useCanvas();
   const editing = editingId === id;
   const { frame } = data;
   return (
@@ -151,9 +206,12 @@ export function FrameNode({ id, data, selected, dragging }: NodeProps<FrameNodeT
           </span>
         </EditableText>
       </div>
-      <SideHandles visible={selected} />
-      <CornerResizers id={id} visible={selected && !editing && !frame.locked && !dragging} />
-      <ContextBar id={id} hidden={editing || frame.locked || dragging} />
+      <SideHandles visible={selected && !quiet} />
+      <CornerResizers
+        id={id}
+        visible={selected && !editing && !frame.locked && !dragging && !quiet}
+      />
+      <ContextBar id={id} hidden={editing || frame.locked || dragging || quiet} />
     </div>
   );
 }

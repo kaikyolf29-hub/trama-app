@@ -11,11 +11,13 @@ import {
   AiIcon,
   ArrowIcon,
   FrameIcon,
+  HideIcon,
   ImageIcon,
   OrderIcon,
   PanIcon,
   SelectIcon,
   ShapeIcon,
+  ShowIcon,
   StickyIcon,
   TextIcon,
   VideoIcon,
@@ -85,6 +87,7 @@ import {
 import { ContextMenu, type MenuItem } from './context-menu';
 import { duplicateNodes, groupIntoFrame, History } from './edit';
 import { assignFrames, frameUnder } from './frames';
+import { awaySide, growFrom, type GrowDirection } from './mindmap';
 import { edgeTypes, nodeTypes } from './node-types';
 import { alignmentGuides, type Guides, type Rect } from './guides';
 import { removeNodes } from './remove';
@@ -155,6 +158,8 @@ const GUIDE_THRESHOLD = 6;
 const NO_GUIDES: Guides = { vertical: [], horizontal: [] };
 /** As linhas das guias atravessam o quadro todo. */
 const GUIDE_REACH = 100_000;
+/** Folga da borda (px) para a ideia nova do mapa contar como visível: fora das barras e do minimapa. */
+const GROW_VIEW_MARGIN = 160;
 
 /** Teclas que escolhem a ferramenta (docs/PLAN.md, "Blocos" e "Interações"). */
 const SHORTCUTS: Partial<Record<string, CanvasTool>> = {
@@ -212,6 +217,8 @@ function Canvas({
   // O fluxo que está sendo apresentado (uma foto): enquanto houver, o modo aula está aberto.
   const [presenting, setPresenting] = useState<FlowContent | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
+  // Interface oculta (Ctrl+.): só o quadro, para gravar uma aula ou mostrar ao vivo.
+  const [chromeHidden, setChromeHidden] = useState(false);
   const reactFlow = useReactFlow<CanvasNode, CanvasEdge>();
   // O conteúdo do fluxo fica numa ref: os eventos leem e gravam sem esperar uma renderização.
   const content = useRef(flow);
@@ -395,6 +402,23 @@ function Canvas({
     setPresenting(current().flow);
   }, [current]);
   const exitPresent = useCallback(() => setPresenting(null), []);
+
+  /** Esconde barras, minimapa e zoom (e tira a seleção): fica só o quadro. */
+  const hideChrome = useCallback(() => {
+    setChromeHidden(true);
+    setNodes((current) =>
+      current.map((node) => (node.selected ? { ...node, selected: false } : node)),
+    );
+    setEdges((current) =>
+      current.map((edge) => (edge.selected ? { ...edge, selected: false } : edge)),
+    );
+    setOrderOpen(false);
+    setLinkOpen(false);
+    setMenu(null);
+    setEditingId(null);
+    setNotice('Interface oculta. Ctrl+. ou o botão no canto mostram de novo.');
+  }, []);
+  const showChrome = useCallback(() => setChromeHidden(false), []);
   const toggleOrder = useCallback(() => setOrderOpen((open) => !open), []);
 
   const removeNode = useCallback(
@@ -475,6 +499,49 @@ function Canvas({
       if (edit) setEditingId(block.id);
     },
     [commit],
+  );
+
+  /**
+   * Mapa mental: a próxima ideia ligada ao bloco (Tab, Enter ou o "+" do lado), já selecionada e
+   * em edição, com a seta, numa gravação só (um Ctrl+Z desfaz as duas).
+   */
+  const grow = useCallback(
+    (id: string, direction: GrowDirection) => {
+      const base = fromReactFlow(content.current, reactFlow.getNodes());
+      const grown = growFrom(base, id, direction);
+      if (!grown) return;
+      const frame = frameUnder(grown.block, base.frames);
+      const block: Block = frame ? { ...grown.block, frameId: frame.id } : grown.block;
+      setNodes((current) => [
+        ...current.map((node) => (node.selected ? { ...node, selected: false } : node)),
+        { ...blockToNode(block, frame), selected: true },
+      ]);
+      setEdges((current) => [...current, arrowToEdge(grown.arrow)]);
+      commit({ ...base, blocks: [...base.blocks, block], arrows: [...base.arrows, grown.arrow] });
+      setEditingId(block.id);
+      // Como no Miro: se a ideia nova caiu fora da tela (ou embaixo das barras), a câmera vai até ela.
+      const view = wrapper.current?.getBoundingClientRect();
+      if (view && view.width > 0) {
+        const { position, size } = block;
+        const start = reactFlow.flowToScreenPosition(position);
+        const end = reactFlow.flowToScreenPosition({
+          x: position.x + size.width,
+          y: position.y + size.height,
+        });
+        const hidden =
+          start.x < view.left + GROW_VIEW_MARGIN ||
+          start.y < view.top + GROW_VIEW_MARGIN ||
+          end.x > view.right - GROW_VIEW_MARGIN ||
+          end.y > view.bottom - GROW_VIEW_MARGIN;
+        if (hidden) {
+          void reactFlow.setCenter(position.x + size.width / 2, position.y + size.height / 2, {
+            zoom: reactFlow.getZoom(),
+            duration: 200,
+          });
+        }
+      }
+    },
+    [commit, reactFlow],
   );
 
   /** Cria um bloco (ou moldura) onde a pessoa clicou, já selecionado e em edição. */
@@ -751,8 +818,21 @@ function Canvas({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (presenting || isTyping(event.target)) return;
+      // Ctrl+. (ou Ctrl+\\) esconde e mostra a interface; Esc também mostra. Vale no link só para
+      // leitura também.
+      if ((event.ctrlKey || event.metaKey) && (event.key === '.' || event.key === '\\')) {
+        event.preventDefault();
+        if (chromeHidden) showChrome();
+        else hideChrome();
+        return;
+      }
+      if (chromeHidden && event.key === 'Escape') {
+        showChrome();
+        return;
+      }
       // No modo aula as teclas são dele (setas, Esc): o editor por baixo fica quieto.
-      if (readOnly || presenting || isTyping(event.target)) return;
+      if (readOnly) return;
       // Ctrl no Windows e no Linux, Cmd no Mac (docs/PLAN.md, "Interações").
       if (event.ctrlKey || event.metaKey) {
         const key = event.key.toLowerCase();
@@ -775,6 +855,17 @@ function Canvas({
         setLinkOpen(false);
         return;
       }
+      // Mapa mental, com um bloco só selecionado: Tab cria uma ideia ligada a ele (para longe de
+      // onde ele veio) e Enter, uma ideia ao lado (irmã, embaixo).
+      if ((event.key === 'Tab' || event.key === 'Enter') && !event.shiftKey) {
+        const chosen = reactFlow.getNodes().filter((node) => node.selected);
+        const only = chosen.length === 1 ? chosen[0] : undefined;
+        if (only?.type === 'block' && !only.data.block.locked) {
+          event.preventDefault();
+          grow(only.id, event.key === 'Tab' ? awaySide(content.current, only.id) : 'below');
+          return;
+        }
+      }
       const next = SHORTCUTS[event.key.toLowerCase()];
       if (next) {
         event.preventDefault();
@@ -783,7 +874,19 @@ function Canvas({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [undo, redo, duplicate, group, presenting, readOnly]);
+  }, [
+    undo,
+    redo,
+    duplicate,
+    group,
+    grow,
+    presenting,
+    readOnly,
+    reactFlow,
+    chromeHidden,
+    hideChrome,
+    showChrome,
+  ]);
 
   // O aviso some sozinho depois de alguns segundos.
   useEffect(() => {
@@ -804,10 +907,19 @@ function Canvas({
     [create, duplicate, bringToFront, toggleLock, setStep, removeNode],
   );
 
+  const selectedIds = useMemo(
+    () => nodes.filter((node) => node.selected).map((node) => node.id),
+    [nodes],
+  );
+  // Uma string (não a lista): os nós só renderizam de novo quando a seleção muda de verdade.
+  const soleSelectedId = selectedIds.length === 1 ? (selectedIds[0] ?? null) : null;
+
   const actions = useMemo<CanvasActions>(() => {
     const nothing = () => undefined;
     return {
       editingId: readOnly ? null : editingId,
+      soleSelectedId: readOnly ? null : soleSelectedId,
+      quiet: chromeHidden,
       startEditing: readOnly ? nothing : setEditingId,
       stopEditing: () => setEditingId(null),
       updateBlock: readOnly ? nothing : updateBlock,
@@ -818,11 +930,14 @@ function Canvas({
       setStep: readOnly ? nothing : setStep,
       removeNode: readOnly ? nothing : removeNode,
       resized: readOnly ? nothing : resized,
+      grow: readOnly ? nothing : grow,
       resolveImage: media.resolveImage,
     };
   }, [
     readOnly,
     editingId,
+    soleSelectedId,
+    chromeHidden,
     updateBlock,
     updateFrame,
     updateArrow,
@@ -830,6 +945,7 @@ function Canvas({
     setStep,
     removeNode,
     resized,
+    grow,
     media,
   ]);
 
@@ -863,10 +979,6 @@ function Canvas({
   const controls = useMemo<CanvasControls>(
     () => ({ present, toggleOrder, presenting: presenting !== null, captureImage }),
     [present, toggleOrder, presenting, captureImage],
-  );
-  const selectedIds = useMemo(
-    () => nodes.filter((node) => node.selected).map((node) => node.id),
-    [nodes],
   );
 
   const panning = tool === 'pan';
@@ -991,12 +1103,12 @@ function Canvas({
             bgColor={colors.canvas}
           />
           <GuideLines guides={guides} />
-          {topLeft && (
+          {topLeft && !chromeHidden && (
             <Panel position="top-left" className={PANEL}>
               {topLeft}
             </Panel>
           )}
-          {topRight && (
+          {topRight && !chromeHidden && (
             <Panel position="top-right" className={PANEL}>
               <Slot content={topRight} controls={controls} />
             </Panel>
@@ -1012,7 +1124,7 @@ function Canvas({
               />
             </Panel>
           )}
-          {!readOnly && (
+          {!readOnly && !chromeHidden && (
             <Panel position="center-left" className={PANEL}>
               <div className="relative">
                 <Tools
@@ -1045,22 +1157,42 @@ function Canvas({
             </Panel>
           )}
           {menu && <BoardMenu menu={menu} handlers={menuHandlers} onClose={closeMenu} />}
-          <MiniMap
-            position="bottom-right"
-            pannable
-            zoomable
-            ariaLabel="Minimapa"
-            bgColor={colors.floating}
-            maskColor={colors.overlay}
-            nodeColor={colors.hover}
-            nodeStrokeWidth={0}
-            nodeBorderRadius={3}
-            className="m-4! mb-16!"
-            style={{ borderRadius: 10, border: `1px solid ${colors.border}` }}
-          />
-          <Panel position="bottom-right" className={PANEL}>
-            <ZoomControls />
-          </Panel>
+          {chromeHidden ? (
+            // Só o botão de voltar, discreto num canto (no celular não há Ctrl+.).
+            <Panel position="bottom-right" className={PANEL}>
+              <button
+                type="button"
+                aria-label="Mostrar interface"
+                title="Mostrar interface (Ctrl+.)"
+                onClick={showChrome}
+                className={cn(
+                  'flex size-9 items-center justify-center text-text opacity-50 transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-selection',
+                  floatingPanel,
+                )}
+              >
+                <ShowIcon size={16} aria-hidden />
+              </button>
+            </Panel>
+          ) : (
+            <>
+              <MiniMap
+                position="bottom-right"
+                pannable
+                zoomable
+                ariaLabel="Minimapa"
+                bgColor={colors.floating}
+                maskColor={colors.overlay}
+                nodeColor={colors.hover}
+                nodeStrokeWidth={0}
+                nodeBorderRadius={3}
+                className="m-4! mb-16!"
+                style={{ borderRadius: 10, border: `1px solid ${colors.border}` }}
+              />
+              <Panel position="bottom-right" className={PANEL}>
+                <ZoomControls onHide={hideChrome} />
+              </Panel>
+            </>
+          )}
         </ReactFlow>
       </div>
       {presenting && (
@@ -1374,7 +1506,7 @@ function Tools({
   );
 }
 
-function ZoomControls() {
+function ZoomControls({ onHide }: { onHide: () => void }) {
   const { zoomIn, zoomOut, fitView } = useReactFlow();
   const { zoom } = useViewport();
   const button =
@@ -1403,6 +1535,17 @@ function ZoomControls() {
       <span className="mx-1 h-4 w-px bg-border" aria-hidden />
       <button type="button" className={button} onClick={() => void fitView(FIT_VIEW)}>
         Ajustar
+      </button>
+      <span className="mx-1 h-4 w-px bg-border" aria-hidden />
+      <button
+        type="button"
+        aria-label="Ocultar interface"
+        aria-keyshortcuts="Control+."
+        title="Ocultar interface (Ctrl+.)"
+        className={button}
+        onClick={onHide}
+      >
+        <HideIcon size={14} aria-hidden />
       </button>
     </div>
   );
