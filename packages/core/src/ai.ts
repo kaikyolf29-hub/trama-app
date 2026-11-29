@@ -68,8 +68,15 @@ export const aiSettingsSchema = z.object({
 });
 export type AiSettings = z.infer<typeof aiSettingsSchema>;
 
-/** `GET /ai/settings`: `null` até a pessoa salvar a primeira escolha. */
-export const aiSettingsResponseSchema = z.object({ settings: aiSettingsSchema.nullable() });
+/**
+ * `GET /ai/settings`: `settings` é `null` até a pessoa salvar a primeira escolha. `enabled` diz se
+ * a IA está ligada no servidor (a chave de cifra existe); sem ele, nenhuma chave pode ser guardada.
+ * Respostas antigas, sem o campo, contam como ligada.
+ */
+export const aiSettingsResponseSchema = z.object({
+  settings: aiSettingsSchema.nullable(),
+  enabled: z.boolean().default(true),
+});
 
 /**
  * A chave que a pessoa cola: texto visível, sem espaços, de 8 a 512 caracteres. Cada provedor
