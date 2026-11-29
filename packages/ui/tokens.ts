@@ -56,6 +56,13 @@ export const colors = {
   brandPaper: '#F2F2F2',
   brandInk: '#111111',
   brandShadow: '#000000',
+  /**
+   * Fundo do logo, no pôr do sol de Vice City (pedido da pessoa dona do projeto, 29 nov 2026):
+   * rosa, roxo e azul, num degradê que só existe no logo (`LogoMark`).
+   */
+  brandSunset: '#FF4FA3',
+  brandDusk: '#8B4DFF',
+  brandSea: '#27B4F5',
 } as const;
 
 /** Cor do texto dos blocos (nomes guardados em `@trama/core`). */
