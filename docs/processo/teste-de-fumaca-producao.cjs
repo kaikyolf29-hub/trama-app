@@ -266,13 +266,18 @@ const password = 'Fumaca-' + Date.now() + '!x';
     await field.press('Enter');
     await page.getByRole('checkbox', { name: /Marcar "Desenhar o personagem"/ }).click();
     await page.getByRole('button', { name: /Feitas/ }).waitFor({ timeout: 10000 });
-    await page.getByRole('textbox', { name: 'Escrever uma atualização' }).fill('Comecei o projeto.');
+    await page
+      .getByRole('textbox', { name: 'Escrever uma atualização' })
+      .fill('Comecei o projeto.');
     await page.getByRole('button', { name: 'Publicar' }).click();
     const timeline = page.getByRole('list', { name: 'Linha do tempo' });
     await timeline.getByText('Comecei o projeto.').waitFor({ timeout: 10000 });
     // Recarregar mostra o que a API guardou. Antes, espera a fila de mudanças terminar: o topo
     // sai de "Salvando…" e volta a "Atualizada …".
-    await page.getByRole('status').filter({ hasText: /^Atualizada/ }).waitFor({ timeout: 20000 });
+    await page
+      .getByRole('status')
+      .filter({ hasText: /^Atualizada/ })
+      .waitFor({ timeout: 20000 });
     await page.reload();
     await page.getByText('1 de 2 feitas').waitFor({ timeout: 15000 });
     await timeline.getByText('Comecei o projeto.').waitFor({ timeout: 10000 });

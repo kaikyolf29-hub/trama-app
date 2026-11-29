@@ -27,8 +27,8 @@ o que falta e como continuar. O resto está nos lugares de sempre: `AGENTS.md` (
   últimas em 29 nov). Os arquivos em `supabase/migrations/` têm a versão aplicada no nome.
 - **Sem Google** (decisão de 29 nov): nada de Google Drive nem de entrar com Google. O código do
   Drive (etapa 1.6) fica no repositório, desligado, e o cartão do Drive some do Início.
-- **Teste de fumaça em produção (29 nov, 09:50 UTC)**, com uma conta temporária apagada em
-  seguida (conta, projetos e links). Os 17 passos passaram:
+- **Teste de fumaça em produção (29 nov, 22:25 UTC)**, com uma conta temporária apagada em
+  seguida (conta, projetos e links). Os 19 passos passaram:
   1. criar conta;
   2. Início sem o cartão do Drive;
   3. Templates → "Fluxo de vídeo";
@@ -37,19 +37,37 @@ o que falta e como continuar. O resto está nos lugares de sempre: `AGENTS.md` (
   6. puxar o canto da moldura aumenta o tamanho dela;
   7. Compartilhar: baixar PNG e PDF e criar o link;
   8. abrir o link sem login ("Só leitura") e desligar o link;
-  9. Organizar com IA explica que a IA não está ligada;
+  9. Organizar com IA, sem chave salva, explica o que falta;
   10. Mapa mental: Tab e Enter crescem o mapa, e salva;
   11. Ctrl+. oculta a interface e Esc traz de volta;
   12. no celular (iPhone 13), o "+" cria a ideia com um toque;
   13. Buscar (Ctrl+K);
   14. Roteiro, com o Modo foco;
-  15. Estudos (caderno novo);
-  16. Agenda com "Fluxo criado", "Vídeo pronto", "Roteiro criado" e "Caderno criado";
-  17. Configurações.
+  15. Página do projeto: duas tarefas, marcar na bolinha, publicar uma atualização e, depois
+      de recarregar, tudo continua lá;
+  16. **conector MCP de ponta a ponta**: um cliente se registra, a pessoa permite na tela de
+      consentimento (com a senha), o cliente troca o código pela chave e usa `ler_pagina`,
+      `adicionar_tarefas`, `marcar_tarefa` e `registrar_atualizacao`. A página mostra a tarefa
+      nova, "2 de 3 feitas" e a atualização em tópicos com o nome do cliente;
+  17. Estudos (caderno novo);
+  18. Agenda com "Fluxo criado", "Vídeo pronto", "Roteiro criado", "Página criada" e "Caderno
+      criado";
+  19. Configurações, com a IA ligada no servidor (os provedores aparecem).
 
-  A única resposta de erro da API foi o 503 de `/ai/tidy`, esperado enquanto a
-  `TOKEN_ENCRYPTION_KEY` não está no Worker. Capturas em `docs/andamento/capturas/producao-*.png`;
-  o roteiro do teste está em `docs/processo/teste-de-fumaca-producao.cjs`.
+  A única resposta de erro da API foi o 409 de `/ai/tidy`, esperado (a conta temporária não tem
+  chave de IA). Cada mudança da página levou de 0,7 a 1,2 s. Capturas em
+  `docs/andamento/capturas/producao-*.png`; o roteiro do teste está em
+  `docs/processo/teste-de-fumaca-producao.cjs`.
+
+  As rodadas anteriores desse teste acharam três problemas na página, já corrigidos e no ar:
+  - marcar uma tarefa recém-criada dava 409, porque a tela e a API davam ids diferentes à tarefa
+    (#82, #83);
+  - a anotação da IA feita enquanto uma mudança da pessoa ia para a API demorava 10 s para
+    aparecer (#83);
+  - recarregar ou fechar a aba com mudança na fila perdia a mudança. Agora o topo mostra
+    "Salvando…" e o navegador pergunta antes (#84).
+
+  Também saiu daí o texto da tela de consentimento, que agora cita as páginas (#85, #86).
 
 ## Etapas
 
@@ -76,7 +94,7 @@ O painel ao vivo era um Artifact da conta anterior; a cópia dos dados está em
 | 4.1     | Exportar PNG e PDF, link só para leitura (#53, #54)                                 | Feito                                                                 |
 | 4.2     | Domínio, SPF e DKIM, Supabase Pro                                                   | Fica para quando o projeto crescer (é pago)                           |
 | 4.3     | App de computador com Tauri (#58)                                                   | Feito; instaladores no rascunho de release                            |
-| Pedido  | Página do projeto: o que falta, bolinha, atualizações, conector e voz (#71–#76)     | Feito (29 nov)                                                        |
+| Pedido  | Página do projeto: o que falta, bolinha, atualizações, conector e voz (#71–#76)     | Feito e testado em produção com o conector (correções #82–#86)        |
 | Pedido  | Visual do Notion: fonte, barra, Início, Configurações, Templates (#77–#81)          | Feito (29 nov)                                                        |
 
 ## O que entrou em 29 nov
@@ -134,15 +152,24 @@ O painel ao vivo era um Artifact da conta anterior; a cópia dos dados está em
   Configurações com o menu à esquerda; Templates em galeria (e a "Página de projeto" não aparece
   mais como "Fluxo"); no roteiro, o título de cena vazio voltou para a linha do tempo, como na
   tela 3. Capturas em `docs/andamento/capturas/visual-*.png`.
+- **Correções do teste em produção (#82–#86):** ids escolhidos pelo site nas tarefas e
+  atualizações novas (marcar logo depois de criar funciona, e reenviar não duplica), a busca do
+  que a IA anotou depois que a fila de mudanças esvazia, "Salvando…" com aviso antes de fechar a
+  aba, e a tela de consentimento citando as páginas. O teste de fumaça agora cobre a página e o
+  conector MCP de ponta a ponta.
 
 ## Pendências da pessoa dona do projeto (via Codex)
 
-O pedido de `docs/processo/pedido-codex.md` foi feito pelo Codex. Conferido em produção em 29 nov:
-a IA está ligada no servidor (Configurações → IA mostra os provedores), e o login do conector MCP
-responde. Não há pendência obrigatória. Ficam por decisão da pessoa dona do projeto:
+O pedido anterior (Resend, Supabase e os segredos dos Workers) foi feito pelo Codex. Conferido em
+produção em 29 nov: a IA está ligada no servidor, e o login do conector MCP funciona. O pedido novo,
+pronto para colar, está em `docs/processo/pedido-codex.md`:
 
-- publicar o rascunho de release do app de computador (só deixa o link aberto para outras pessoas);
-- a etapa 4.2 (domínio, SPF e DKIM, Supabase Pro), que é paga, quando o projeto crescer.
+1. ligar o Claude Code do computador da pessoa ao Trama e testar a função principal com uma IA
+   de verdade (criar página, anotar, marcar, ler de volta);
+2. opcional: publicar o rascunho de release do app de computador;
+3. a revisão do #69 ao #87.
+
+A etapa 4.2 (domínio, SPF e DKIM, Supabase Pro) é paga e fica para quando o projeto crescer.
 
 Conectores do Claude nesta conta: o do Supabase enxerga o projeto `trama` (o Claude Code aplica
 migrations, roda SQL e lê o Security Advisor). O da Cloudflare ("Cloudflare Developer Platform")
@@ -166,16 +193,20 @@ variáveis de Worker. Segredos novos continuam indo por pedido ao Codex.
   para outras pessoas receberem, é preciso domínio próprio (etapa 4.2, paga).
 - App de computador sem assinatura (paga): o Windows e o macOS avisam na primeira vez
   (`docs/DEPLOY.md`).
-- E-mail de boas-vindas com endereço de teste (`fumaca-<n>@example.com`): o `POST /account/welcome`
-  responde 502, porque o Resend recusa o endereço com um erro diferente da recusa do remetente de
-  teste (essa já é tratada e não vira erro). O site tenta de novo na próxima carga. Com um
-  endereço de verdade, não foi conferido daqui.
+- E-mail de boas-vindas com endereço de teste (`fumaca-<n>@example.com`): em duas de quatro
+  rodadas do teste de fumaça, o `POST /account/welcome` respondeu 502, ou seja, o Resend recusou o
+  envio com um erro diferente da recusa do remetente de teste (essa já é tratada e não vira erro).
+  O site tenta de novo na próxima carga. A causa não foi confirmada daqui (os logs do Worker não
+  estão ao alcance desta sessão).
+- O teste de fumaça deixa no KV do conector o registro do cliente "Teste de fumaca" (sem dado
+  pessoal: só o nome e o endereço de retorno local). A permissão dada a ele expira em 30 dias
+  sem uso, e a conta temporária é apagada no fim.
 - Página do projeto: a tela busca o que a IA anotou a cada 10 s, com a aba à vista, e ao voltar
   para a aba. Não há aviso instantâneo (seria um canal em tempo real, como o Realtime do Supabase).
 
 ## Próximos passos, em ordem
 
-1. Revisão do Codex das entregas de 29 nov à noite (#69 a #84), no GitHub (veja `AGENTS.md`,
+1. Revisão do Codex das entregas de 29 nov à noite (#69 a #87), no GitHub (veja `AGENTS.md`,
    "Branches, commits e PRs"). Pontos para olhar: a Página do projeto com uma IA de verdade
    conectada (Claude Code ou o app do Claude), e o visual novo no Windows (a fonte do sistema).
 2. Quando o projeto crescer: etapa 4.2 (domínio, SPF e DKIM, Supabase Pro), por decisão da pessoa
@@ -200,7 +231,7 @@ variáveis de Worker. Segredos novos continuam indo por pedido ao Codex.
 - **Conflitos em `docs/DECISIONS.md`:** `python3 docs/processo/resolver-decisions.py docs/DECISIONS.md`
   mantém as duas partes (primeiro a da `main`).
 - **Teste em produção:** `NODE_USE_ENV_PROXY=1 node docs/processo/teste-de-fumaca-producao.cjs
-  <pasta> <e-mail>` com um e-mail `fumaca-<n>@example.com` (o teste também conecta um cliente MCP
+<pasta> <e-mail>` com um e-mail `fumaca-<n>@example.com` (o teste também conecta um cliente MCP
   de mentira, pelo login de verdade, e anota na página); depois, apagar a conta pelo SQL do conector do Supabase
   (`delete from auth.users where email = '<o e-mail>'`, que leva os projetos e os links junto).
 - **Rede lenta nos testes:** a API falsa do e2e tem `api.delay` e a dos testes de unidade tem
