@@ -172,17 +172,10 @@ do conector é pulado com um aviso (o CI continua verde).
 ### O que a pessoa dona do projeto cria (uma vez)
 
 1. **O namespace KV** da biblioteca de OAuth (plano grátis: 1.000 gravações e 100 mil leituras
-   por dia):
-
-   ```bash
-   pnpm --filter @trama/mcp exec wrangler kv namespace create trama-mcp-oauth
-   ```
-
-   O comando mostra o `id` (32 letras e números).
-
-2. **A variável `MCP_KV_NAMESPACE_ID`** no GitHub (Settings → Secrets and variables → Actions →
-   Variables) com esse `id`. O deploy troca o id de exemplo do `apps/mcp/wrangler.jsonc` por ele.
-3. **O segredo `MCP_ENCRYPTION_KEY`** no Worker, depois do primeiro deploy (cifra o refresh token
+   por dia): já existe, `trama-mcp-oauth`, e o id está no `apps/mcp/wrangler.jsonc` (não é
+   segredo). Numa conta nova, crie com
+   `pnpm --filter @trama/mcp exec wrangler kv namespace create trama-mcp-oauth` e troque o id lá.
+2. **O segredo `MCP_ENCRYPTION_KEY`** no Worker, depois do primeiro deploy (cifra o refresh token
    guardado nas concessões e assina o bilhete da tela de consentimento; 32 bytes em base64):
 
    ```bash
