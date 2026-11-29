@@ -156,6 +156,17 @@ describe('Roteiro (tela 3)', () => {
     for (const { request } of fake.scriptSaves) expect(request.title).toBe('Roteiro — Episódio 12');
   });
 
+  it('o título é de uma linha: quebra colada vira espaço e Enter não quebra', async () => {
+    open([episode()]);
+    const input = await screen.findByRole('textbox', { name: 'Título do roteiro' });
+    expect(input.tagName).toBe('TEXTAREA');
+    fireEvent.change(input, { target: { value: 'Episódio 12\n  Como editar' } });
+    expect((input as HTMLTextAreaElement).value).toBe('Episódio 12 Como editar');
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    input.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(true);
+  });
+
   it('o status do roteiro muda pela API de projetos', async () => {
     const fake = open([episode()]);
     fireEvent.change(await screen.findByRole('combobox', { name: 'Status do roteiro' }), {

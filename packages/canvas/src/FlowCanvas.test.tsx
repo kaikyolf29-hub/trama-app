@@ -45,7 +45,19 @@ describe('FlowCanvas', () => {
     expect(select.getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('mostra as ferramentas das próximas etapas, desativadas', () => {
+  it('as ferramentas de IA só ligam quando o app passa o que fazer', () => {
+    const onVoice = vi.fn();
+    const { unmount } = render(<FlowCanvas flow={flow} onVoice={onVoice} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Falar e organizar' }));
+    expect(onVoice).toHaveBeenCalledOnce();
+    expect(screen.getByRole('button', { name: 'Organizar com IA' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    unmount();
+  });
+
+  it('sem o app, as ferramentas de IA ficam desativadas', () => {
     render(<FlowCanvas flow={flow} />);
     const toolbar = screen.getByRole('toolbar', { name: 'Ferramentas' });
     expect(toolbar).toBeDefined();

@@ -111,6 +111,10 @@ export interface FlowCanvasProps {
   topLeft?: ReactNode;
   /** Pode ser uma função: recebe os controles do quadro (apresentar, ordem da apresentação). */
   topRight?: ReactNode | ((controls: CanvasControls) => ReactNode);
+  /** Botão "Falar e organizar" da barra de ferramentas; sem ele, o botão fica desligado. */
+  onVoice?: () => void;
+  /** Botão "Organizar com IA" da barra de ferramentas; sem ele, o botão fica desligado. */
+  onOrganize?: () => void;
 }
 
 /** O que o app de fora pode pedir ao quadro, como o botão "Apresentar". */
@@ -171,6 +175,8 @@ function Canvas({
   title,
   topLeft,
   topRight,
+  onVoice,
+  onOrganize,
 }: FlowCanvasProps) {
   const initial = useMemo(() => toReactFlow(flow), [flow]);
   const [nodes, setNodes] = useState<CanvasNode[]>(initial.nodes);
@@ -908,6 +914,8 @@ function Canvas({
                 linkOpen={linkOpen}
                 orderOpen={orderOpen}
                 onToggleOrder={toggleOrder}
+                onVoice={onVoice}
+                onOrganize={onOrganize}
               />
               {linkOpen && (
                 <LinkPrompt
@@ -1164,10 +1172,9 @@ const TOOLS: ToolButton[] = [
 // Abre o painel "Ordem da apresentação" (modo aula, etapa 1.7).
 const ORDER_TOOL: ToolButton = { label: 'Ordem da apresentação', icon: OrderIcon, action: 'order' };
 
-const LATER_TOOLS: ToolButton[] = [
-  { label: 'Falar e organizar', icon: VoiceIcon },
-  { label: 'Organizar com IA', icon: AiIcon },
-];
+// Ligados pelo app (`onVoice`, `onOrganize`): o quadro não sabe falar com a IA sozinho.
+const VOICE_TOOL: ToolButton = { label: 'Falar e organizar', icon: VoiceIcon };
+const ORGANIZE_TOOL: ToolButton = { label: 'Organizar com IA', icon: AiIcon };
 
 const floatingPanel = 'rounded-block border border-border bg-floating shadow-floating';
 
@@ -1178,7 +1185,7 @@ function ToolIconButton({
 }: {
   item: ToolButton;
   active?: boolean;
-  onClick?: () => void;
+  onClick?: (() => void) | undefined;
 }) {
   const Icon = item.icon;
   const available = Boolean(onClick);
@@ -1217,6 +1224,8 @@ function Tools({
   linkOpen,
   orderOpen,
   onToggleOrder,
+  onVoice,
+  onOrganize,
 }: {
   tool: CanvasTool;
   onToolChange: (tool: CanvasTool) => void;
@@ -1224,6 +1233,8 @@ function Tools({
   linkOpen: boolean;
   orderOpen: boolean;
   onToggleOrder: () => void;
+  onVoice?: (() => void) | undefined;
+  onOrganize?: (() => void) | undefined;
 }) {
   const handler = (item: ToolButton) => {
     const { tool: itemTool, action } = item;
@@ -1248,9 +1259,8 @@ function Tools({
       <span className="mx-1.5 my-1 h-px bg-border" aria-hidden />
       <ToolIconButton item={ORDER_TOOL} active={orderOpen} onClick={onToggleOrder} />
       <span className="mx-1.5 my-1 h-px bg-border" aria-hidden />
-      {LATER_TOOLS.map((item) => (
-        <ToolIconButton key={item.label} item={item} />
-      ))}
+      <ToolIconButton item={VOICE_TOOL} onClick={onVoice} />
+      <ToolIconButton item={ORGANIZE_TOOL} onClick={onOrganize} />
     </div>
   );
 }
