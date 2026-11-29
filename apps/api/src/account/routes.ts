@@ -3,6 +3,7 @@ import { renderWelcomeEmail } from '@trama/emails';
 import { Hono, type Context } from 'hono';
 import type { Deps } from '../deps';
 import type { Env } from '../env';
+import { MailRecipientRejectedError } from '../mail';
 import { appOrigin } from '../origin';
 
 type AccountEnv = { Bindings: Env; Variables: { token: string; deps: Deps } };
@@ -43,7 +44,9 @@ export function accountRoutes() {
   /**
    * Boas-vindas: o site chama logo depois do cadastro (ou do primeiro login, quando o Supabase
    * pede para confirmar o e-mail antes), e o e-mail sai uma vez por pessoa. A reserva fica no
-   * banco (`claim_welcome_email`), então chamar de novo não repete.
+   * banco (`claim_welcome_email`), então chamar de novo não repete. Falha passageira devolve a
+   * reserva (a próxima carga tenta de novo); recusa de vez do destinatário (o remetente de teste
+   * do Resend só entrega na própria conta) mantém a reserva e responde `sent: false`, sem erro.
    */
   routes.post('/welcome', async (c) => {
     const { deps, token } = c.var;
@@ -63,6 +66,10 @@ export function accountRoutes() {
       const email = await renderWelcomeEmail({ name: identity.name, siteUrl });
       await mailer.send({ to: identity.email, ...email });
     } catch (error) {
+      if (error instanceof MailRecipientRejectedError) {
+        console.warn('boas-vindas recusado de vez pelo Resend (remetente de teste)');
+        return c.json({ sent: false });
+      }
       console.error('boas-vindas não saiu', error instanceof Error ? error.message : '');
       await welcome.release().catch(() => undefined);
       return c.json({ error: 'Não deu para enviar o e-mail de boas-vindas agora.' }, 502);

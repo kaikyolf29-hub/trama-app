@@ -27,10 +27,13 @@ test.describe('Conectores (MCP)', () => {
       'aria-checked',
       'true',
     );
-    // O bilhete foi para o conector (e nada além do bilhete).
-    expect(mcp.calls.find((call) => call.path.startsWith('/connect/info'))?.path).toBe(
-      '/connect/info?ticket=bilhete-e2e',
-    );
+    // O bilhete foi para o conector no corpo, e nada além dele (nunca na URL).
+    const infoCall = mcp.calls.find((call) => call.path.startsWith('/connect/info'));
+    expect(infoCall).toMatchObject({
+      method: 'POST',
+      path: '/connect/info',
+      body: { ticket: 'bilhete-e2e' },
+    });
 
     // Sem senha, não concede.
     await page.getByRole('button', { name: 'Permitir' }).click();

@@ -9,6 +9,7 @@ import {
   mcpAuditNote,
   mcpConnectorListSchema,
   mcpConsentDecisionSchema,
+  mcpConsentInfoRequestSchema,
   mcpConsentInfoSchema,
   mcpToolNames,
   mcpToolRequiredScopes,
@@ -61,6 +62,13 @@ describe('permissões', () => {
 });
 
 describe('consentimento e conectores', () => {
+  it('a consulta da tela leva só o bilhete, no corpo', () => {
+    expect(mcpConsentInfoRequestSchema.parse({ ticket: 'abc.def' })).toEqual({ ticket: 'abc.def' });
+    expect(mcpConsentInfoRequestSchema.safeParse({ ticket: '' }).success).toBe(false);
+    expect(mcpConsentInfoRequestSchema.safeParse({}).success).toBe(false);
+    expect(mcpConsentInfoRequestSchema.safeParse({ ticket: 'x'.repeat(4097) }).success).toBe(false);
+  });
+
   it('a decisão de permitir exige o refresh token e ao menos uma permissão', () => {
     const base = {
       ticket: 'abc.def',

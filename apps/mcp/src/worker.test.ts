@@ -54,7 +54,7 @@ describe('login com a conta do Trama e consentimento', () => {
     const h = createHarness();
     const clientId = await h.registerClient('Claude Desktop');
     const { ticket } = await h.startAuthorization(clientId, 'trama:read');
-    const response = await h.site(`/connect/info?ticket=${encodeURIComponent(ticket)}`);
+    const response = await h.info(ticket);
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
       clientName: 'Claude Desktop',
@@ -65,13 +65,25 @@ describe('login com a conta do Trama e consentimento', () => {
     });
   });
 
+  it('o bilhete vai no corpo: na URL não vale, e sem bilhete é pedido inválido', async () => {
+    const h = createHarness();
+    const clientId = await h.registerClient();
+    const { ticket } = await h.startAuthorization(clientId);
+    expect((await h.site(`/connect/info?ticket=${encodeURIComponent(ticket)}`)).status).toBe(404);
+    const empty = await h.site('/connect/info', undefined, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    expect(empty.status).toBe(400);
+    expect((await h.info(ticket)).status).toBe(200);
+  });
+
   it('sem pedir permissão, oferece leitura e escrita', async () => {
     const h = createHarness();
     const clientId = await h.registerClient();
     const { ticket } = await h.startAuthorization(clientId, null);
-    const info = await jsonOf<{ scopes: string[] }>(
-      await h.site(`/connect/info?ticket=${encodeURIComponent(ticket)}`),
-    );
+    const info = await jsonOf<{ scopes: string[] }>(await h.info(ticket));
     expect(info.scopes).toEqual(['trama:read', 'trama:write']);
   });
 
@@ -79,9 +91,7 @@ describe('login com a conta do Trama e consentimento', () => {
     const h = createHarness();
     const clientId = await h.registerClient('  <b>Claude</b>   falso ');
     const { ticket } = await h.startAuthorization(clientId);
-    const info = await jsonOf<{ clientName: string }>(
-      await h.site(`/connect/info?ticket=${encodeURIComponent(ticket)}`),
-    );
+    const info = await jsonOf<{ clientName: string }>(await h.info(ticket));
     // O texto vai como dado (JSON) e o site o mostra como texto; só os espaços são arrumados.
     expect(info.clientName).toBe('<b>Claude</b> falso');
   });
@@ -106,11 +116,11 @@ describe('login com a conta do Trama e consentimento', () => {
     const clientId = await h.registerClient();
     const { ticket } = await h.startAuthorization(clientId);
     const forged = ticket.replace(/^./, (char) => (char === 'a' ? 'b' : 'a'));
-    expect((await h.site(`/connect/info?ticket=${encodeURIComponent(forged)}`)).status).toBe(410);
+    expect((await h.info(forged)).status).toBe(410);
     expect((await h.decide({ decision: 'deny', ticket: forged })).status).toBe(410);
-    expect((await h.site('/connect/info?ticket=lixo')).status).toBe(410);
+    expect((await h.info('lixo')).status).toBe(410);
     h.advance(11 * 60 * 1000);
-    expect((await h.site(`/connect/info?ticket=${encodeURIComponent(ticket)}`)).status).toBe(410);
+    expect((await h.info(ticket)).status).toBe(410);
     const session = h.supabase.signIn('ana');
     const late = await h.decide(
       { decision: 'allow', ticket, scopes: ['trama:read'], refreshToken: session.refreshToken },
@@ -174,7 +184,7 @@ describe('login com a conta do Trama e consentimento', () => {
     const clientId = await h.registerClient();
     const { response } = await h.startAuthorization(clientId);
     expect(response.status).toBe(503);
-    expect((await h.site('/connect/info?ticket=x')).status).toBe(503);
+    expect((await h.info('x')).status).toBe(503);
   });
 
   it('pedido com endereço de retorno que o cliente não registrou nunca vira redirecionamento', async () => {
