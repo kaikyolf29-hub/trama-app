@@ -202,21 +202,36 @@ test.describe('projeto aberto no quadro (/p/<id>)', () => {
     await board.ready(page);
     const frameOfNote = () =>
       api.lastSave(project.id)?.content.blocks.find((block) => block.id === 'nota')?.frameId;
-
+    const section = board.node(page, 'secao');
+    // A câmera se ajusta ao fluxo logo depois de abrir: mede só quando a moldura parar.
+    let previous = '';
+    await expect
+      .poll(async () => {
+        const now = JSON.stringify(await section.boundingBox());
+        const still = now === previous;
+        previous = now;
+        return still;
+      })
+      .toBe(true);
+    const area = await section.boundingBox();
+    if (!area) throw new Error('moldura fora da tela');
     const note = board.node(page, 'nota');
-    const section = await board.node(page, 'secao').boundingBox();
-    if (!section) throw new Error('moldura fora da tela');
-    await board.drag(page, await board.center(note), {
-      x: section.x + section.width / 2,
-      y: section.y + section.height / 2,
-    });
-    await expect.poll(frameOfNote).toBe('secao');
 
     await board.drag(page, await board.center(note), {
-      x: section.x + section.width / 2,
-      y: section.y - 160,
+      x: area.x + area.width / 2,
+      y: area.y + area.height / 2,
     });
-    await expect.poll(() => api.lastSave(project.id)?.content.blocks.length).toBe(2);
-    await expect.poll(frameOfNote).toBeUndefined();
+    await expect(saveStatus(page)).toContainText('Alterações não salvas');
+    await expect(saveStatus(page)).toContainText('Salvo');
+    expect(frameOfNote()).toBe('secao');
+
+    await board.drag(page, await board.center(note), {
+      x: area.x + area.width / 2,
+      y: area.y - 160,
+    });
+    await expect(saveStatus(page)).toContainText('Alterações não salvas');
+    await expect(saveStatus(page)).toContainText('Salvo');
+    expect(api.saves).toHaveLength(2);
+    expect(frameOfNote()).toBeUndefined();
   });
 });
