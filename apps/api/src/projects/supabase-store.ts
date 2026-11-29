@@ -1,6 +1,11 @@
 import { createClient } from '@supabase/supabase-js';
 import type { ProjectKind, ProjectStatus, ProjectVersion, VersionReason } from '@trama/core';
-import { SessionError, type ProjectStore, type StoredProject } from './store';
+import {
+  SessionError,
+  type ProjectStore,
+  type SharedFlowReader,
+  type StoredProject,
+} from './store';
 
 interface ProjectRow {
   id: string;
@@ -53,6 +58,32 @@ function firstRow<T extends { revision: number; updated_at: string }>(data: unkn
   if (typeof row !== 'object' || row === null) return null;
   const { revision, updated_at } = row as Record<string, unknown>;
   return typeof revision === 'number' && typeof updated_at === 'string' ? (row as T) : null;
+}
+
+interface ShareRow {
+  token: string;
+  created_at: string;
+}
+
+const toShare = (row: ShareRow) => ({ token: row.token, createdAt: iso(row.created_at) });
+
+/** O link público: chave publicável, sem token de pessoa (papel anon), só pela função do banco. */
+export function createSupabaseSharedFlows(url: string, publishableKey: string): SharedFlowReader {
+  const supabase = createClient(url, publishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  return {
+    async get(token) {
+      const result = await supabase.rpc('shared_flow', { p_token: token });
+      check(result.error, result.status);
+      const data: unknown = result.data;
+      const row: unknown = Array.isArray(data) ? (data as unknown[])[0] : data;
+      if (typeof row !== 'object' || row === null) return null;
+      const { title, content, updated_at } = row as Record<string, unknown>;
+      if (typeof title !== 'string' || typeof updated_at !== 'string') return null;
+      return { title, content, updatedAt: iso(updated_at) };
+    },
+  };
 }
 
 const SUMMARY = 'id, kind, title, status, revision, updated_at';
@@ -190,6 +221,31 @@ export function createSupabaseStore(
         .from('projects')
         .update({ drive_file_id: driveFileId })
         .eq('id', id);
+      check(error, status);
+    },
+
+    async getShare(id) {
+      const { data, error, status } = await supabase
+        .from('project_shares')
+        .select('token, created_at')
+        .eq('project_id', id)
+        .returns<ShareRow[]>()
+        .maybeSingle();
+      check(error, status);
+      return data ? toShare(data) : null;
+    },
+
+    async createShare(id) {
+      // Já ligado (chave repetida): devolve o mesmo link.
+      const { error, status } = await supabase.from('project_shares').insert({ project_id: id });
+      if (error && error.code !== '23505') check(error, status);
+      const share = await this.getShare(id);
+      if (!share) throw new Error('Supabase: o link não foi criado.');
+      return share;
+    },
+
+    async deleteShare(id) {
+      const { error, status } = await supabase.from('project_shares').delete().eq('project_id', id);
       check(error, status);
     },
 

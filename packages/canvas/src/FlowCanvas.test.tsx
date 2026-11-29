@@ -35,6 +35,21 @@ describe('FlowCanvas', () => {
     expect(document.querySelectorAll('.react-flow__node')).toHaveLength(15);
   });
 
+  it('só leitura: sem ferramentas, sem criar nem editar, e a câmera continua', () => {
+    const onFlowChange = vi.fn();
+    render(<FlowCanvas flow={flow} readOnly onFlowChange={onFlowChange} />);
+    expect(screen.queryByRole('toolbar', { name: 'Ferramentas' })).toBeNull();
+    const pane = document.querySelector('.react-flow__pane');
+    if (!pane) throw new Error('sem o fundo do quadro');
+    fireEvent.doubleClick(pane, { clientX: 300, clientY: 300 });
+    fireEvent.doubleClick(screen.getByText('Fixar comentário com o link do curso'));
+    expect(screen.queryByRole('textbox')).toBeNull();
+    fireEvent.keyDown(window, { key: 't' });
+    fireEvent.keyDown(window, { key: 'd', ctrlKey: true });
+    expect(onFlowChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /Ajustar/ })).toBeDefined();
+  });
+
   it('começa na ferramenta de selecionar e troca para mover o quadro', () => {
     render(<FlowCanvas flow={flow} />);
     const select = screen.getByRole('button', { name: 'Selecionar' });

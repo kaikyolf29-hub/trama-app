@@ -13,6 +13,7 @@ import { eventRoutes, lessonRoutes } from './organization/routes';
 import type { OrganizationStore } from './organization/store';
 import { isAllowedOrigin } from './origin';
 import { projectRoutes } from './projects/routes';
+import { shareRoutes } from './share/routes';
 import { SessionError, type ProjectStore } from './projects/store';
 
 export type { Env } from './env';
@@ -133,6 +134,8 @@ export function createApp(storeFor?: StoreFactory, overrides: Partial<Deps> = {}
   app.route('/account', accountRoutes());
   // Pública: o link de descadastro dos e-mails chega do navegador, sem o token da pessoa.
   app.route('/unsubscribe', unsubscribeRoutes());
+  // Pública: o link só para leitura de um fluxo (etapa 4.1).
+  app.route('/share', shareRoutes());
   app.route('/ai', aiRoutes());
 
   app.notFound((c) => c.json({ error: 'Rota não encontrada.' }, 404));

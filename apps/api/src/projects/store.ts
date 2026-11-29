@@ -2,6 +2,7 @@ import type {
   FlowContent,
   NotebookContent,
   ProjectKind,
+  ProjectShare,
   ProjectStatus,
   ProjectSummary,
   ProjectVersion,
@@ -56,6 +57,17 @@ export interface ProjectStore {
   remove(id: string): Promise<boolean>;
   versions(id: string): Promise<ProjectVersion[] | null>;
   restore(id: string, versionId: number): Promise<{ revision: number; updatedAt: string } | null>;
+  /** O link só para leitura do fluxo (etapa 4.1); null quando está desligado. */
+  getShare(id: string): Promise<ProjectShare | null>;
+  /** Liga o link (o banco gera o token); se já estava ligado, devolve o mesmo. */
+  createShare(id: string): Promise<ProjectShare>;
+  /** Desliga o link: o token deixa de valer. */
+  deleteShare(id: string): Promise<void>;
+}
+
+/** O que o link público lê, sem login (`GET /share/:token`). */
+export interface SharedFlowReader {
+  get(token: string): Promise<{ title: string; content: unknown; updatedAt: string } | null>;
 }
 
 /** O token da pessoa não vale mais (expirou ou é falso). */

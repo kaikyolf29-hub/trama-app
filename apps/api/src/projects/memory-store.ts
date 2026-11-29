@@ -1,5 +1,5 @@
-import type { ProjectVersion } from '@trama/core';
-import type { ProjectStore, StoredProject } from './store';
+import type { ProjectShare, ProjectVersion } from '@trama/core';
+import type { ProjectStore, SharedFlowReader, StoredProject } from './store';
 
 /**
  * Armazém em memória com as mesmas regras do banco (save_project): revisão sobe a cada
@@ -7,8 +7,14 @@ import type { ProjectStore, StoredProject } from './store';
  */
 export function createMemoryStore(clock: () => Date = () => new Date()): ProjectStore & {
   projects: Map<string, StoredProject>;
+  shares: Map<string, ProjectShare>;
+  /** O que o link público mostraria (como a função shared_flow do banco). */
+  sharedFlows: SharedFlowReader;
 } {
   const projects = new Map<string, StoredProject>();
+  const shares = new Map<string, ProjectShare>();
+  const newToken = () =>
+    (crypto.randomUUID() + crypto.randomUUID()).replace(/-/g, '').toLowerCase();
   const versions = new Map<string, (ProjectVersion & { content: unknown })[]>();
   let nextVersion = 1;
   const now = () => clock().toISOString();
@@ -26,6 +32,18 @@ export function createMemoryStore(clock: () => Date = () => new Date()): Project
 
   return {
     projects,
+    shares,
+    sharedFlows: {
+      get: (token) => {
+        const id = [...shares.entries()].find(([, share]) => share.token === token)?.[0];
+        const project = id === undefined ? undefined : projects.get(id);
+        return Promise.resolve(
+          project?.kind === 'flow'
+            ? { title: project.title, content: project.content, updatedAt: project.updatedAt }
+            : null,
+        );
+      },
+    },
     list: () =>
       Promise.resolve(
         [...projects.values()]
@@ -103,7 +121,22 @@ export function createMemoryStore(clock: () => Date = () => new Date()): Project
       if (project) projects.set(id, { ...project, driveFileId });
       return Promise.resolve();
     },
-    remove: (id) => Promise.resolve(projects.delete(id)),
+    remove: (id) => {
+      shares.delete(id);
+      return Promise.resolve(projects.delete(id));
+    },
+    getShare: (id) => Promise.resolve(shares.get(id) ?? null),
+    createShare: (id) => {
+      const project = projects.get(id);
+      if (project?.kind !== 'flow') return Promise.reject(new Error('só fluxo tem link'));
+      const share = shares.get(id) ?? { token: newToken(), createdAt: now() };
+      shares.set(id, share);
+      return Promise.resolve(share);
+    },
+    deleteShare: (id) => {
+      shares.delete(id);
+      return Promise.resolve();
+    },
     versions: (id) =>
       Promise.resolve(
         projects.has(id)
