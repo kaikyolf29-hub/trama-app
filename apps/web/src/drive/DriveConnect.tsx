@@ -55,10 +55,10 @@ export function DriveConnect({ className }: { className?: string }) {
   // um erro de algo que a pessoa não usa só confunde.
   if (value.state === 'failed') return null;
 
-  let title = 'Google Drive';
+  let title: string;
   let description: string;
   let dot = 'bg-text-muted';
-  let actions: ReactNode = null;
+  let actions: ReactNode;
   let alert: string | null = null;
 
   const { status } = value;
