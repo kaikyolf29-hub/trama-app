@@ -1,5 +1,6 @@
 import type {
   FlowContent,
+  NotebookContent,
   ProjectKind,
   ProjectStatus,
   ProjectSummary,
@@ -7,7 +8,6 @@ import type {
   ScriptContent,
   SaveProjectRequest,
   SaveProjectResponse,
-  SaveScriptRequest,
   UpdateProjectRequest,
 } from '@trama/core';
 
@@ -32,18 +32,23 @@ export interface StoredProject {
 export interface ProjectStore {
   list(): Promise<ProjectSummary[]>;
   get(id: string): Promise<StoredProject | null>;
+  /** Fluxo e roteiro entram por `POST /projects`; os cadernos de Estudos, por `POST /notebooks`. */
   create(
     input:
       | { kind: 'flow'; title: string; content: FlowContent }
-      | { kind: 'script'; title: string; content: ScriptContent },
+      | { kind: 'script'; title: string; content: ScriptContent }
+      | { kind: 'notebook'; title: string; content: NotebookContent },
   ): Promise<StoredProject>;
+  /** Todos os projetos de um tipo, com o conteúdo (a lista de cadernos do Estudos). */
+  listByKind(kind: ProjectKind): Promise<StoredProject[]>;
   /** Só o tipo do projeto (o `PUT` precisa dele para validar o conteúdo sem ler o conteúdo). */
   kindOf(id: string): Promise<ProjectKind | null>;
   /** Renomeia e/ou muda o status; o conteúdo e a revisão ficam como estão. */
   update(id: string, patch: UpdateProjectRequest): Promise<ProjectSummary | null>;
+  /** O conteúdo já foi validado pela rota para o tipo do projeto (fluxo, roteiro ou caderno). */
   save(
     id: string,
-    request: SaveProjectRequest | SaveScriptRequest,
+    request: Omit<SaveProjectRequest, 'content'> & { content: unknown },
   ): Promise<SaveProjectResponse | null>;
   /** Guarda o id do `projeto.trama` no Drive (não conta como mudança no projeto). */
   setDriveFileId(id: string, driveFileId: string): Promise<void>;

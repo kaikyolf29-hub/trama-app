@@ -5,7 +5,15 @@ import { Button, cn, LogoMark } from '@trama/ui';
 const item =
   'flex h-10 shrink-0 items-center rounded-control px-3 text-[15px] transition-colors focus-visible:outline-2 focus-visible:outline-selection';
 
-export type SidebarPage = 'home' | 'agenda' | 'settings';
+export type SidebarPage = 'home' | 'agenda' | 'studies' | 'settings';
+
+/** Um caderno na lista "Cadernos" da barra (tela 6). */
+export interface SidebarNotebook {
+  id: string;
+  title: string;
+  /** O caderno aberto agora. */
+  active?: boolean;
+}
 
 /** Os projetos que a barra lista (tela 3: "Fluxos" e "Roteiros"), com o aberto marcado. */
 export interface SidebarProjects {
@@ -19,12 +27,15 @@ export interface SidebarProjects {
  */
 export function AppSidebar({
   current,
+  notebooks,
   email,
   onSignOut,
   projects,
 }: {
   /** Sem página ativa, por exemplo quando um projeto está aberto. */
   current?: SidebarPage;
+  /** Os cadernos da pessoa, listados abaixo da navegação (só nas telas de Estudos). */
+  notebooks?: SidebarNotebook[] | undefined;
   email?: string | undefined;
   onSignOut: () => void;
   /** Se vier, a barra lista os fluxos e os roteiros (só em tela larga). */
@@ -44,10 +55,33 @@ export function AppSidebar({
         <SoonItem label="Buscar" />
         <NavLink to="/" label="Início" active={current === 'home'} />
         <NavLink to="/agenda" label="Agenda" active={current === 'agenda'} />
-        <SoonItem label="Estudos" />
+        <NavLink to="/estudos" label="Estudos" active={current === 'studies'} />
         <SoonItem label="Templates" />
         <NavLink to="/configuracoes" label="Configurações" active={current === 'settings'} />
       </nav>
+
+      {notebooks && notebooks.length > 0 && (
+        <nav aria-label="Cadernos" className="hidden flex-col gap-1 md:flex">
+          <p className="px-3 text-[13px] text-text-muted">Cadernos</p>
+          {notebooks.map((notebook) => (
+            <Link
+              key={notebook.id}
+              to="/estudos/$notebookId"
+              params={{ notebookId: notebook.id }}
+              aria-current={notebook.active ? 'page' : undefined}
+              className={cn(
+                item,
+                'truncate',
+                notebook.active
+                  ? 'bg-hover text-text-strong'
+                  : 'text-text-muted hover:bg-hover hover:text-text-strong',
+              )}
+            >
+              <span className="truncate">{notebook.title}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
 
       {projects && (
         <div className="hidden min-h-0 flex-col gap-4 overflow-y-auto md:flex">
@@ -71,7 +105,7 @@ function NavLink({
   label,
   active,
 }: {
-  to: '/' | '/agenda' | '/configuracoes';
+  to: '/' | '/agenda' | '/estudos' | '/configuracoes';
   label: string;
   active: boolean;
 }) {

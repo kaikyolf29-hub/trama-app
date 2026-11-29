@@ -1,4 +1,4 @@
-import { useParams } from '@tanstack/react-router';
+import { Navigate, useParams } from '@tanstack/react-router';
 import { FlowCanvas } from '@trama/canvas';
 import type { FlowProject, Project } from '@trama/core';
 import { cn, Spinner } from '@trama/ui';
@@ -69,8 +69,9 @@ export function ProjectPage() {
   const { project } = loaded;
   if (project.kind === 'script')
     return <ScriptScreen key={project.id} project={project} api={projects} />;
+  // Um caderno de Estudos aberto pelo link de projeto vai para a tela dele.
   if (project.kind === 'notebook') {
-    return <Message>Os cadernos de Estudos abrem na próxima etapa.</Message>;
+    return <Navigate to="/estudos/$notebookId" params={{ notebookId: project.id }} replace />;
   }
   return <ProjectBoard key={project.id} project={project} api={projects} />;
 }
