@@ -441,3 +441,8 @@ Não apague: escreva uma linha nova dizendo o que substitui.
 ## 29 nov 2026 — Logo de Vice City
 
 - 2026-11-29 · **Logo com o fundo de Vice City: o painel do `LogoMark` ganha um degradê do pôr do sol (rosa no alto, roxo no meio, azul embaixo; tokens `brandSunset`, `brandDusk` e `brandSea`), e o "T" continua claro, com o contorno preto pesado e a sombra dura. É o único degradê do Trama: o resto da interface continua preto e branco (o `AGENTS.md` registra a exceção). O favicon, o logo dos e-mails e os ícones do app de computador foram gerados de novo a partir do componente.** Motivo: pedido da pessoa dona do projeto ("a cor do GTA 6, o Vice City": azul, rosa e roxo).
+
+## 29 nov 2026 — Revisão final do Codex (#68)
+
+- 2026-11-29 · **Boas-vindas: quando o Resend recusa o destinatário de vez (o remetente de teste `onboarding@resend.dev` só entrega no e-mail da própria conta: 403, `validation_error`, "You can only send testing emails..."), a API guarda a reserva e responde `{ sent: false }` sem erro, e o site para de pedir. Outras falhas (rede, cota, chave, domínio não verificado) continuam devolvendo a reserva e dando 502, para tentar de novo. A mensagem do Resend (que traz o e-mail da conta) nunca vai para o log.** Motivo: sugestão da revisão final do Codex; sem isso, cada carga de página de quem não é a dona da conta do Resend gerava um 502.
+- 2026-11-29 · **A consulta de consentimento do conector MCP passa a ser `POST /connect/info` com o bilhete no corpo (`mcpConsentInfoRequestSchema`); o `GET` com `?ticket=` sai.** Motivo: sugestão da revisão final do Codex; na URL, o bilhete assinado ficava nos registros de requisição do Worker.
