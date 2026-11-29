@@ -158,7 +158,8 @@ export function PageScreen({ project, api }: { project: PageProject; api: Projec
       alive = false;
     };
   }, [api]);
-  const { page, dispatch, error } = usePage(project, api);
+  const { page, dispatch, pending, error } = usePage(project, api);
+  const saving = pending > 0;
   const [title, setTitle] = useState(project.title);
   const [renameError, setRenameError] = useState<string | null>(null);
   const progress = pageProgress(page.content);
@@ -178,6 +179,15 @@ export function PageScreen({ project, api }: { project: PageProject; api: Projec
   };
 
   const items = sidebarProjects.map((item) => (item.id === page.id ? { ...item, title } : item));
+
+  // Com mudança ainda indo para a API, fechar ou recarregar a aba perderia a mudança: o navegador
+  // pergunta antes (como no quadro e no roteiro).
+  useEffect(() => {
+    if (!saving) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [saving]);
 
   return (
     <div className="min-h-dvh bg-page md:flex">
@@ -200,8 +210,8 @@ export function PageScreen({ project, api }: { project: PageProject; api: Projec
             </span>
             <span className="truncate text-text-strong">{title}</span>
           </nav>
-          <span className="shrink-0 text-[13px] text-text-muted">
-            Atualizada {editedLabel(page.updatedAt)}
+          <span role="status" className="shrink-0 text-[13px] text-text-muted">
+            {saving ? 'Salvando…' : `Atualizada ${editedLabel(page.updatedAt)}`}
           </span>
         </header>
 
