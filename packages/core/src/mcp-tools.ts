@@ -1075,6 +1075,13 @@ export const mcpProjectRefSchema = z.object({
 });
 export type McpProjectRef = z.infer<typeof mcpProjectRefSchema>;
 
+/** A resposta das cinco ferramentas de página: o projeto e o resumo da página como ficou. */
+export const pageToolOutputSchema = z.object({
+  project: mcpProjectRefSchema,
+  page: mcpPageSummarySchema,
+});
+export type PageToolOutput = z.infer<typeof pageToolOutputSchema>;
+
 export const listProjectsOutputSchema = z.object({
   /** Quantos projetos batem com o filtro (pode passar do `limit`). */
   total: z.number().int().nonnegative(),

@@ -213,7 +213,7 @@ describe('com o MCP conectado', () => {
     const client = await h.mcpClient(accessToken);
 
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(9);
+    expect(tools).toHaveLength(14);
 
     const result = await client.callTool({
       name: 'criar_fluxo',

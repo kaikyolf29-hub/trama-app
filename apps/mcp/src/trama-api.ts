@@ -4,6 +4,7 @@ import {
   eventListSchema,
   eventSchema,
   lessonSchema,
+  pageProjectSchema,
   profileSchema,
   projectKindSchema,
   projectStatusSchema,
@@ -18,6 +19,8 @@ import {
   type CreateNoteRequest,
   type FlowContent,
   type Lesson,
+  type PageOperationInput,
+  type PageProject,
   type ProjectStatus,
   type ProjectSummary,
   type SaveProjectResponse,
@@ -56,6 +59,8 @@ export interface TramaApi {
   listProjects(): Promise<ProjectSummary[]>;
   getProject(id: string): Promise<ApiProject>;
   createProject(request: CreateAnyProjectRequest): Promise<ApiProject>;
+  /** Uma mudança na página de projeto (`POST /projects/:id/page`). */
+  pageOperation(id: string, operation: PageOperationInput): Promise<PageProject>;
   saveFlow(id: string, content: FlowContent, baseRevision: number): Promise<SaveProjectResponse>;
   setStatus(id: string, status: ProjectStatus): Promise<ProjectSummary>;
   listEvents(range: { from: string; to: string }): Promise<AgendaEvent[]>;
@@ -109,6 +114,8 @@ export function createTramaApi(send: Send, base: string, token: string): TramaAp
     listProjects: () => call('GET', '/projects', z.array(projectSummarySchema)),
     getProject: (id) => call('GET', `/projects/${encodeURIComponent(id)}`, apiProjectSchema),
     createProject: (request) => call('POST', '/projects', apiProjectSchema, request),
+    pageOperation: (id, operation) =>
+      call('POST', `/projects/${encodeURIComponent(id)}/page`, pageProjectSchema, operation),
     saveFlow: (id, content, baseRevision) =>
       call('PUT', `/projects/${encodeURIComponent(id)}`, saveProjectResponseSchema, {
         content,
