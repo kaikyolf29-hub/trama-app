@@ -45,8 +45,8 @@ export function createConnectorsApi(config: Config): ConnectorsApi {
   const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) });
   return {
     endpoint: `${config.baseUrl.replace(/\/$/, '')}/mcp`,
-    consentInfo: (ticket) =>
-      call(`/connect/info?ticket=${encodeURIComponent(ticket)}`, mcpConsentInfoSchema),
+    // O bilhete vai no corpo, nunca na URL (ficaria nos registros de requisição do Worker).
+    consentInfo: (ticket) => call('/connect/info', mcpConsentInfoSchema, post({ ticket })),
     async deny(ticket) {
       const result = await call(
         '/connect/decision',

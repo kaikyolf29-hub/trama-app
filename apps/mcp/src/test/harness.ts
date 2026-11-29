@@ -210,9 +210,18 @@ export function createHarness(options: { encryptionKey?: string | null; expiresI
       },
     });
 
+  /** A consulta da tela de consentimento: o bilhete vai no corpo. */
+  const info = (ticket: string) =>
+    site('/connect/info', undefined, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ticket }),
+    });
+
   return {
     send,
     site,
+    info,
     env,
     kv,
     supabase,

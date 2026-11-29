@@ -692,6 +692,34 @@ describe('e-mail de boas-vindas', () => {
     expect(s.welcome.attempts).toBe(3);
   });
 
+  it('recusa de vez do remetente de teste: guarda a reserva, responde sem erro e não tenta de novo', async () => {
+    const s = setup();
+    s.google.state.resendTestingOnly = true;
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const first = await s.post('/account/welcome');
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ sent: false });
+    expect(s.welcome.sent).toBe(true);
+    // O log não leva a mensagem do Resend (ela traz o e-mail da conta).
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('@');
+    s.google.state.resendTestingOnly = false;
+    expect(await (await s.post('/account/welcome')).json()).toEqual({ sent: false });
+    expect(s.welcome.attempts).toBe(1);
+    expect(s.google.emails).toHaveLength(0);
+    warn.mockRestore();
+  });
+
+  it('domínio não verificado (o mesmo 403) é configuração: devolve a reserva', async () => {
+    const s = setup();
+    s.google.state.resendUnverifiedDomain = true;
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect((await s.post('/account/welcome')).status).toBe(502);
+    expect(s.welcome.sent).toBe(false);
+    s.google.state.resendUnverifiedDomain = false;
+    expect(await (await s.post('/account/welcome')).json()).toEqual({ sent: true });
+    error.mockRestore();
+  });
+
   it('sem Resend configurado não gasta a reserva', async () => {
     const s = setup({ ...ENV, RESEND_API_KEY: undefined });
     expect(await (await s.post('/account/welcome')).json()).toEqual({ sent: false });
