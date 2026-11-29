@@ -63,10 +63,10 @@ describe('páginas de projeto', () => {
       update: '## Começo\n- Motor escolhido',
     });
     expect(isError(result)).toBe(false);
-    const out = structuredOf(result) as Out;
+    const out = structuredOf<Out>(result);
     expect(out.project).toMatchObject({ kind: 'page', title: 'Jogo de plataforma' });
     expect(out.project.url).toBe(`${APP}/p/${String(out.project.id)}`);
-    expect(out.page.pending.map((task: Out) => task.text)).toEqual([
+    expect(out.page.pending.map((task: Out) => String(task.text))).toEqual([
       'Desenhar o personagem',
       'Fazer a primeira fase',
     ]);
@@ -79,20 +79,20 @@ describe('páginas de projeto', () => {
 
   it('lê, adiciona sem repetir, marca pelo texto e registra a atualização', async () => {
     const { call } = await setup();
-    const created = structuredOf(
+    const created = structuredOf<Out>(
       await call('criar_pagina', { title: 'App de receitas', tasks: ['Tela de login'] }),
-    ) as Out;
+    );
     const id = String(created.project.id);
 
-    const added = structuredOf(
+    const added = structuredOf<Out>(
       await call('adicionar_tarefas', { id, tasks: ['tela de LOGIN', 'Lista de receitas'] }),
-    ) as Out;
-    expect(added.page.pending.map((task: Out) => task.text)).toEqual([
+    );
+    expect(added.page.pending.map((task: Out) => String(task.text))).toEqual([
       'Tela de login',
       'Lista de receitas',
     ]);
 
-    const marked = structuredOf(await call('marcar_tarefa', { id, text: 'tela de login' })) as Out;
+    const marked = structuredOf<Out>(await call('marcar_tarefa', { id, text: 'tela de login' }));
     expect(marked.page.progress).toEqual({ done: 1, total: 2 });
     expect(marked.page.done[0]).toMatchObject({ text: 'Tela de login' });
 
@@ -101,22 +101,22 @@ describe('páginas de projeto', () => {
     expect(textOf(unknown)).toMatch(/Não achei a tarefa "Pagamentos"/);
 
     await call('registrar_atualizacao', { id, text: 'Login pronto; falta a lista.' });
-    const read = structuredOf(await call('ler_pagina', { id, updates: 5 })) as Out;
+    const read = structuredOf<Out>(await call('ler_pagina', { id, updates: 5 }));
     expect(read.page.updates[0]).toMatchObject({
       author: 'Claude',
       text: 'Login pronto; falta a lista.',
     });
-    expect(read.page.pending.map((task: Out) => task.text)).toEqual(['Lista de receitas']);
+    expect(read.page.pending.map((task: Out) => String(task.text))).toEqual(['Lista de receitas']);
   });
 
   it('ler_pagina num fluxo explica que não é uma página', async () => {
     const { call } = await setup();
-    const flow = structuredOf(
+    const flow = structuredOf<Out>(
       await call('criar_fluxo', {
         title: 'Vídeo',
         blocks: [{ type: 'sticky', text: 'Ideia' }],
       }),
-    ) as Out;
+    );
     const result = await call('ler_pagina', { id: flow.project.id });
     expect(isError(result)).toBe(true);
     expect(textOf(result)).toMatch(/não uma página de projeto/);
@@ -124,9 +124,9 @@ describe('páginas de projeto', () => {
 
   it('com só leitura, lê a página mas não escreve nela', async () => {
     const writer = await setup();
-    const created = structuredOf(
+    const created = structuredOf<Out>(
       await writer.call('criar_pagina', { title: 'Curso', tasks: ['Aula 1'] }),
-    ) as Out;
+    );
     const id = String(created.project.id);
     const reader = createTramaServer({
       api: writer.trama.api(),
