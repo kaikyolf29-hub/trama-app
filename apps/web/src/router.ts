@@ -24,6 +24,7 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { ProjectPage } from './pages/ProjectPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SignInPage } from './pages/SignInPage';
+import { SharedPage } from './pages/share/SharedPage';
 import { SignUpPage } from './pages/SignUpPage';
 import { TemplatesPage } from './pages/templates/TemplatesPage';
 
@@ -55,6 +56,13 @@ const homeRoute = createRoute({
   path: '/',
   beforeLoad: signedInOnly,
   component: HomePage,
+});
+
+/** O link só para leitura de um fluxo (etapa 4.1): público, sem login. */
+const sharedRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/s/$token',
+  component: SharedPage,
 });
 
 /** Templates: os modelos de início, com o que vem dentro de cada um. */
@@ -201,6 +209,7 @@ const designRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   homeRoute,
   templatesRoute,
+  sharedRoute,
   agendaRoute,
   studiesRoute,
   notebookRoute,

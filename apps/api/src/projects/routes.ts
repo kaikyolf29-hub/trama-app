@@ -4,6 +4,7 @@ import {
   createEmptyNotebook,
   createEmptyScript,
   flowContentSchema,
+  projectShareResponseSchema,
   saveProjectRequestSchema,
   saveScriptRequestSchema,
   scriptContentSchema,
@@ -116,6 +117,32 @@ export function projectRoutes() {
       return c.json({ error: NOT_FOUND }, 404);
     }
     return c.body(null, 204);
+  });
+
+  // Link só para leitura (etapa 4.1): só de fluxo, e só pela dona (a RLS confere).
+  routes.get('/:id/share', async (c) => {
+    const id = idSchema.safeParse(c.req.param('id'));
+    const kind = id.success ? await c.var.store.kindOf(id.data) : null;
+    if (!id.success || !kind) return c.json({ error: NOT_FOUND }, 404);
+    const share = kind === 'flow' ? await c.var.store.getShare(id.data) : null;
+    return c.json(projectShareResponseSchema.parse({ share }));
+  });
+
+  routes.post('/:id/share', async (c) => {
+    const id = idSchema.safeParse(c.req.param('id'));
+    const kind = id.success ? await c.var.store.kindOf(id.data) : null;
+    if (!id.success || !kind) return c.json({ error: NOT_FOUND }, 404);
+    if (kind !== 'flow') return invalid(c, 'Só os fluxos têm link só para leitura.');
+    const share = await c.var.store.createShare(id.data);
+    return c.json(projectShareResponseSchema.parse({ share }));
+  });
+
+  routes.delete('/:id/share', async (c) => {
+    const id = idSchema.safeParse(c.req.param('id'));
+    const kind = id.success ? await c.var.store.kindOf(id.data) : null;
+    if (!id.success || !kind) return c.json({ error: NOT_FOUND }, 404);
+    await c.var.store.deleteShare(id.data);
+    return c.json(projectShareResponseSchema.parse({ share: null }));
   });
 
   routes.get('/:id/versions', async (c) => {

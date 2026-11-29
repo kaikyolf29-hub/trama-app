@@ -11,6 +11,7 @@ import { useServices } from '../services';
 import { BoardTitle, PresentButton } from './BoardChrome';
 import { PageMessage as Message } from './PageMessage';
 import { SaveIndicator } from './SaveIndicator';
+import { ShareMenu } from './share/ShareMenu';
 import { TidyDialog } from './tidy/TidyDialog';
 import { ScriptScreen } from './script/ScriptScreen';
 
@@ -201,7 +202,12 @@ function ProjectBoard({ project, api }: { project: FlowProject; api: ProjectsApi
             }
           />
         }
-        topRight={({ present }) => <PresentButton onPresent={present} />}
+        topRight={({ present, captureImage }) => (
+          <div className="flex items-start gap-2">
+            <ShareMenu projectId={project.id} title={project.title} capture={captureImage} />
+            <PresentButton onPresent={present} />
+          </div>
+        )}
       />
       {tidying && (
         <TidyDialog

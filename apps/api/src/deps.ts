@@ -15,8 +15,8 @@ import { createSupabaseOrganizationStore } from './organization/supabase-store';
 import { createSupabaseDigestStore } from './digest/supabase-store';
 import type { DigestStore } from './digest/store';
 import { createResendMailer, type Mailer } from './mail';
-import { createSupabaseStore } from './projects/supabase-store';
-import type { ProjectStore } from './projects/store';
+import { createSupabaseSharedFlows, createSupabaseStore } from './projects/supabase-store';
+import type { ProjectStore, SharedFlowReader } from './projects/store';
 
 /**
  * Tudo o que as rotas usam de fora do Worker: banco, Google, e-mail e relógio. Em produção vem
@@ -24,6 +24,8 @@ import type { ProjectStore } from './projects/store';
  */
 export interface Deps {
   projects(env: Env, token: string): ProjectStore;
+  /** O link só para leitura, sem login (etapa 4.1). */
+  sharedFlows(env: Env): SharedFlowReader;
   /** O perfil da pessoa (etapa 2.5). */
   account(env: Env, token: string): AccountStore;
   /** Eventos da Agenda e aulas dos cadernos. */
@@ -62,6 +64,10 @@ export function defaultDeps(fetcher: typeof fetch = (...args) => fetch(...args))
     projects(env, token) {
       const { url, key } = supabaseOf(env);
       return createSupabaseStore(url, key, token);
+    },
+    sharedFlows(env) {
+      const { url, key } = supabaseOf(env);
+      return createSupabaseSharedFlows(url, key);
     },
     account(env, token) {
       const { url, key } = supabaseOf(env);
