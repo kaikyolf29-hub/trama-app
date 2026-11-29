@@ -1,11 +1,12 @@
 import {
   createEmptyFlow,
   createEmptyScript,
+  createScene,
   flowContentSchema,
-  scriptProjectSchema,
   projectSummarySchema,
   projectVersionSchema,
   saveProjectResponseSchema,
+  scriptContentSchema,
 } from '@trama/core';
 import { videoFlowExample } from '@trama/core/fixtures';
 import { describe, expect, it } from 'vitest';
@@ -77,35 +78,6 @@ describe('API de projetos', () => {
     expect((await call(`/projects/${project.id}`)).status).toBe(404);
   });
 
-  it('cria um roteiro com as cenas, vazio ou recusando um conteúdo inválido', async () => {
-    const { call, json } = setup();
-    const scene = { id: 'c1', title: 'Gancho', narration: 'Oi' };
-    const created = await call('/projects', {
-      method: 'POST',
-      body: JSON.stringify({ kind: 'script', title: 'Roteiro', content: { scenes: [scene] } }),
-    });
-    expect(created.status).toBe(201);
-    const project = await json<{ id: string }>(created);
-    const opened = scriptProjectSchema.parse(await (await call(`/projects/${project.id}`)).json());
-    expect(opened).toMatchObject({ kind: 'script', title: 'Roteiro' });
-    expect(opened.content.scenes.map((item) => item.title)).toEqual(['Gancho']);
-
-    const empty = await json<{ id: string }>(
-      await call('/projects', { method: 'POST', body: JSON.stringify({ kind: 'script' }) }),
-    );
-    const emptyOpened = await json<{ content: unknown }>(await call(`/projects/${empty.id}`));
-    expect(emptyOpened.content).toEqual(createEmptyScript());
-
-    const bad = await call('/projects', {
-      method: 'POST',
-      body: JSON.stringify({ kind: 'script', content: { scenes: [scene, scene] } }),
-    });
-    expect(bad.status).toBe(400);
-    // Um roteiro aparece na lista, com o tipo dele.
-    const list = await json<unknown[]>(await call('/projects'));
-    expect(list.map((item) => projectSummarySchema.parse(item).kind)).toEqual(['script', 'script']);
-  });
-
   it('recusa fluxo inválido antes de chegar no banco', async () => {
     const store = createMemoryStore();
     const { call, json } = setup(store);
@@ -128,6 +100,76 @@ describe('API de projetos', () => {
       (await call('/projects', { method: 'POST', body: JSON.stringify({ kind: 'notebook' }) }))
         .status,
     ).toBe(400);
+  });
+
+  it('cria, abre, salva e valida um roteiro', async () => {
+    const store = createMemoryStore();
+    const { call, json } = setup(store);
+    const created = await call('/projects', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'script', title: ' Episódio 12 ' }),
+    });
+    expect(created.status).toBe(201);
+    const project = await json<{ id: string; kind: string; content: unknown }>(created);
+    expect(project).toMatchObject({ kind: 'script', content: createEmptyScript() });
+
+    const content = {
+      ...createEmptyScript(),
+      targetDuration: '8–10 min',
+      scenes: [createScene({ title: 'Gancho', narration: 'Oi', broll: ['Plano aberto'] })],
+    };
+    const saved = await call(`/projects/${project.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ content, baseRevision: 1 }),
+    });
+    expect(saveProjectResponseSchema.parse(await saved.json())).toMatchObject({ revision: 2 });
+    const opened = await json<{ kind: string; content: unknown }>(
+      await call(`/projects/${project.id}`),
+    );
+    expect(opened.kind).toBe('script');
+    expect(scriptContentSchema.parse(opened.content)).toEqual(content);
+
+    // Cena repetida e cartão ligado a duas cenas não passam.
+    const card = { cardId: 'cartao-1' };
+    for (const broken of [
+      { ...content, scenes: [content.scenes[0], content.scenes[0]] },
+      {
+        ...content,
+        scenes: [createScene({ title: 'A', ...card }), createScene({ title: 'B', ...card })],
+      },
+    ]) {
+      const response = await call(`/projects/${project.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ content: broken, baseRevision: 2 }),
+      });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: 'O roteiro enviado não é válido.' });
+    }
+    expect(store.projects.get(project.id)?.revision).toBe(2);
+  });
+
+  it('um fluxo não aceita o conteúdo de um roteiro', async () => {
+    const { call, json } = setup();
+    const flow = await json<{ id: string }>(
+      await call('/projects', { method: 'POST', body: JSON.stringify({ kind: 'flow' }) }),
+    );
+    const response = await call(`/projects/${flow.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        content: { scenes: [createScene({ title: 'A' })] },
+        baseRevision: 1,
+      }),
+    });
+    expect(response.status).toBe(400);
+  });
+
+  it('salvar um projeto que não existe é 404, mesmo com corpo inválido', async () => {
+    const { call } = setup();
+    const response = await call(`/projects/${crypto.randomUUID()}`, {
+      method: 'PUT',
+      body: '{}',
+    });
+    expect(response.status).toBe(404);
   });
 
   it('gravação com revisão velha vale, avisa e guarda a substituída no histórico', async () => {
