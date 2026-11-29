@@ -1,8 +1,9 @@
 # Pedido para o Codex (o que só a pessoa dona do projeto pode fazer)
 
-Estado em 29 nov 2026. Um pedido só, pronto para colar no Codex. Sem Google: a pessoa dona do
-projeto decidiu não usar nada do Google (nem Drive, nem entrar com Google), então não há passo
-de Google Cloud. A migration dos e-mails já foi aplicada pelo Claude Code.
+Estado em 29 nov 2026, depois de todo o plano grátis entrar no ar. Um pedido só, pronto para
+colar no Codex. Sem Google: a pessoa dona do projeto decidiu não usar nada do Google (nem Drive,
+nem entrar com Google), então não há passo de Google Cloud. As migrations já foram aplicadas, o
+KV do conector foi criado e o Worker `trama-mcp` já está no ar: tudo isso o Claude Code fez.
 
 ---
 
@@ -13,9 +14,9 @@ Se algum painel pedir pagamento, verificação ou algo que não está aqui, pare
 
 ## As contas certas
 
-- **Cloudflare:** a conta onde estão os Workers `trama` e `trama-api`, com o endereço
-  `trama-kaiky.workers.dev` (em Workers e Pages, a lista mostra os dois). Não é a conta que só
-  tem o Worker `mirante`.
+- **Cloudflare:** a conta onde estão os Workers `trama`, `trama-api` e `trama-mcp`, com o
+  endereço `trama-kaiky.workers.dev` (em Workers e Pages, a lista mostra os três). Não é a conta
+  que só tem o Worker `mirante`.
 - **Supabase:** a conta onde está o projeto `trama` (região São Paulo, `sa-east-1`, id
   `jebksiyftodpbvhndoqf`).
 - **Resend:** a conta que já existe.
@@ -60,7 +61,7 @@ crescer).
 
 ## 4. Conector MCP
 
-O Claude Code já criou o namespace KV e o deploy já publica o Worker `trama-mcp`.
+O Claude Code já criou o namespace KV, e o Worker `trama-mcp` já está no ar.
 
 1. Cloudflare (mesma conta) → Workers e Pages → `trama-mcp` → Configurações → Variáveis e
    segredos: crie o segredo `MCP_ENCRYPTION_KEY` (gere com `openssl rand -base64 32` e cole
@@ -69,11 +70,22 @@ O Claude Code já criou o namespace KV e o deploy já publica o Worker `trama-mc
 
 ## 5. Conferir
 
-1. Abra https://trama.trama-kaiky.workers.dev, entre na conta e vá em Configurações → IA. Cole
-   `teste` como chave do Claude e salve: a resposta tem de ser "Claude recusou a chave..." (a IA
-   está ligada e conferiu a chave com o provedor), e não "A IA ainda não está ligada neste
-   ambiente".
+1. Abra https://trama.trama-kaiky.workers.dev, entre na conta e vá em Configurações → IA. Antes
+   aparecia o aviso "A IA ainda não está ligada neste ambiente"; agora têm de aparecer os três
+   provedores e o campo "Chave da API". Cole `teste` como chave do Claude e salve: a resposta tem
+   de ser "Claude recusou a chave..." (a IA está ligada e conferiu a chave com o provedor).
 2. Configurações → Conectores: tem de mostrar o endereço do conector, sem erro.
+3. Saia da conta e use "Esqueci a senha" na tela de entrar, com o e-mail da pessoa dona do
+   projeto: o e-mail "Crie uma senha nova no Trama" tem de chegar com o logo do Trama (quem envia
+   este é o próprio Supabase, com o modelo do passo 2.2).
+
+## 6. Opcional: publicar o app de computador
+
+GitHub → `kaikyolf29-hub/trama-app` → Releases → o rascunho "Trama para computador main" (tag
+`app-dev-1`) já tem os instaladores de Windows, macOS e Linux. Para o link abrir para outras
+pessoas, edite o rascunho, troque a tag para `app-v0.1.0` e publique (sem marcar "latest" se o
+GitHub perguntar). Se a pessoa dona do projeto só quiser instalar no próprio computador, baixe o
+instalador do sistema dela direto do rascunho e pule a publicação.
 
 Responda com: o que foi criado (só os nomes, nunca os valores), o resultado do deploy, a resposta
 do `/health` e qualquer coisa que um painel pediu e você não conseguiu fazer.

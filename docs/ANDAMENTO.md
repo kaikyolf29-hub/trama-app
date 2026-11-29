@@ -1,138 +1,162 @@
 # Andamento do Trama
 
-Atualizado em **28 nov 2026** pela sessão do Claude Code na conta nova. A passagem de bastão
-anterior (12h UTC) deixou nove PRs abertos em quatro pilhas; esta sessão revisou, juntou e fez o
-merge de todos (detalhes em "O que entrou nesta sessão"). Este arquivo diz o que está no ar, o que
-falta e como continuar. O resto está nos lugares de sempre: `AGENTS.md` (regras), `docs/PLAN.md`
-(plano), `docs/DECISIONS.md` (decisões), `docs/DEPLOY.md` (deploy).
+Atualizado em **29 nov 2026** pela sessão do Claude Code. **Todo o plano que cabe nos planos
+grátis está feito e no ar** (etapas 0 a 4, menos a 4.2, que é paga). O que falta é só o que a
+pessoa dona do projeto precisa fazer nos painéis, num pedido único ao Codex
+(`docs/processo/pedido-codex.md`), e a revisão final do Codex. Este arquivo diz o que está no ar,
+o que falta e como continuar. O resto está nos lugares de sempre: `AGENTS.md` (regras),
+`docs/PLAN.md` (plano), `docs/DECISIONS.md` (decisões), `docs/DEPLOY.md` (deploy).
 
 ## O que está no ar
 
 - Site: https://trama.trama-kaiky.workers.dev · API: https://trama-api.trama-kaiky.workers.dev
-  (preview de cada PR em `https://pr-<N>-trama.trama-kaiky.workers.dev`).
+  · Conector MCP: https://trama-mcp.trama-kaiky.workers.dev (o `/health` responde; o login do
+  conector espera o segredo `MCP_ENCRYPTION_KEY`). Preview de cada PR em
+  `https://pr-<N>-trama.trama-kaiky.workers.dev`.
+- **App de computador:** o workflow "App de computador" gerou os instaladores de Windows, macOS
+  (Apple e Intel) e Linux no rascunho de release "Trama para computador main" (tag `app-dev-1`),
+  em GitHub → Releases. Publicar o rascunho é opcional (só deixa o link aberto para outras
+  pessoas). Como gerar de novo: `docs/DEPLOY.md`, "App de computador".
 - Supabase: projeto `trama` (`jebksiyftodpbvhndoqf`, sa-east-1, plano grátis). Migrations
   aplicadas, na ordem: `profiles`, `arquivos`, `projetos`, `drive`, `boas_vindas`,
-  `agenda_aulas`, `ia`, `emails_estudos` (29 nov) — os arquivos em `supabase/migrations/` têm a
-  versão aplicada no nome.
+  `agenda_aulas`, `ia`, `emails_estudos`, `selo_agenda` e `compartilhar` (as duas últimas em
+  29 nov). Os arquivos em `supabase/migrations/` têm a versão aplicada no nome.
 - **Sem Google** (decisão de 29 nov): nada de Google Drive nem de entrar com Google. O código do
   Drive (etapa 1.6) fica no repositório, desligado, e o cartão do Drive some do Início.
-- **Teste de fumaça em produção (28 nov, 11:32 UTC)**, com uma conta temporária apagada em
-  seguida: criar conta, Início, criar fluxo e ver "Salvo", Agenda com o evento "Fluxo criado",
-  Configurações e a tela Falar e organizar — tudo passou, sem erro no console nem resposta de erro
-  da API. Capturas em `docs/andamento/capturas/`. O roteiro do teste está em
-  `docs/processo/teste-de-fumaca-producao.cjs`.
+- **Teste de fumaça em produção (29 nov, 04:58 UTC)**, com uma conta temporária apagada em
+  seguida (conta, projetos e links). Os 13 passos passaram:
+  1. criar conta;
+  2. Início sem o cartão do Drive;
+  3. Templates → "Fluxo de vídeo";
+  4. arrastar no vazio move o quadro;
+  5. marcar o selo "Vídeo pronto" e ver "Salvo";
+  6. Compartilhar: baixar PNG e PDF e criar o link;
+  7. abrir o link sem login ("Só leitura") e desligar o link;
+  8. Organizar com IA explica que a IA não está ligada;
+  9. Buscar (Ctrl+K);
+  10. Roteiro;
+  11. Estudos (caderno novo);
+  12. Agenda com "Fluxo criado", "Vídeo pronto", "Roteiro criado" e "Caderno criado";
+  13. Configurações.
 
-## Etapas (cópia do painel de acompanhamento)
+  A única resposta de erro da API foi o 503 de `/ai/tidy`, esperado enquanto a
+  `TOKEN_ENCRYPTION_KEY` não está no Worker. Capturas em `docs/andamento/capturas/producao-*.png`;
+  o roteiro do teste está em `docs/processo/teste-de-fumaca-producao.cjs`.
 
-O painel ao vivo era um Artifact da conta anterior (https://claude.ai/artifact/LtCYaYKwWA17XHxH2svGFK);
-em outra conta ele não abre. A cópia completa dos dados (etapas, painel e registro com 41 entradas)
-está em `docs/andamento/painel.json`.
+## Etapas
 
-| Etapa   | O que entra                                                                         | Estado                                                                        |
-| ------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| 0.1–0.6 | Fundação: monorepo, tokens, Supabase, e-mails, login, deploy                        | Feito                                                                         |
-| 1.1–1.5 | Quadro, blocos, imagem/vídeo/link/etapas, setas e atalhos, salvamento com histórico | Feito                                                                         |
-| 1.6     | Google Drive e e-mails da API (#19, #23, #30)                                       | Drive desligado (sem Google); os e-mails ligam com o pedido ao Codex          |
-| 1.7     | Modo aula (#22, #27)                                                                | Feito                                                                         |
-| 1.8     | Modelos de início e tela Início (#20, #21)                                          | Feito                                                                         |
-| 1.9     | Playwright e teste de 500 blocos no CI (#24)                                        | Feito                                                                         |
-| 2.1–2.2 | Roteiro/caderno/eventos no core, tabelas e Agenda (#25, #28, #31)                   | Feito                                                                         |
-| 2.3     | Roteiros com Tiptap (#37, #42)                                                      | Feito                                                                         |
-| 2.4     | Estudos (#36, #40)                                                                  | Feito                                                                         |
-| 2.5     | Configurações (#26, #29)                                                            | Feito; falta o modelo de e-mail de troca no Supabase (pedido ao Codex)        |
-| 2.6     | Resumo semanal e lembrete de revisão (#43)                                          | Feito; migration aplicada; liga com o pedido ao Codex                         |
-| 3.1     | IA: Claude, Gemini, ChatGPT, chaves cifradas, Configurações → IA (#32, #34)         | Feito; liga com a `TOKEN_ENCRYPTION_KEY` no Worker                            |
-| 3.2     | Voz local com Whisper (#33)                                                         | Feito                                                                         |
-| 3.3     | Falar e organizar com a IA, layout automático, Inserir no quadro (#39, #44)         | Feito                                                                         |
-| 3.4     | Conector MCP (#41, #45)                                                             | Feito no código; o deploy do Worker espera o KV e o segredo (pedido ao Codex) |
-| 4.1     | Exportar PNG e PDF, link só para leitura                                            | A fazer                                                                       |
-| 4.2     | Domínio, SPF e DKIM, Supabase Pro                                                   | Fica para quando o projeto crescer (é pago)                                   |
-| 4.3     | App de computador com Tauri                                                         | A fazer                                                                       |
+O painel ao vivo era um Artifact da conta anterior; a cópia dos dados está em
+`docs/andamento/painel.json` (até 28 nov).
 
-## O que entrou nesta sessão
+| Etapa   | O que entra                                                                         | Estado                                                               |
+| ------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| 0.1–0.6 | Fundação: monorepo, tokens, Supabase, e-mails, login, deploy                        | Feito                                                                |
+| 1.1–1.5 | Quadro, blocos, imagem/vídeo/link/etapas, setas e atalhos, salvamento com histórico | Feito; quadro livre como no Miro (#57)                               |
+| 1.6     | Google Drive e e-mails da API (#19, #23, #30)                                       | Drive desligado (sem Google); os e-mails ligam com o pedido ao Codex |
+| 1.7     | Modo aula (#22, #27)                                                                | Feito                                                                |
+| 1.8     | Modelos de início e tela Início (#20, #21)                                          | Feito; página Templates e Buscar (Ctrl+K) na barra lateral (#52)     |
+| 1.9     | Playwright e teste de 500 blocos no CI (#24)                                        | Feito                                                                |
+| 2.1–2.2 | Roteiro/caderno/eventos no core, tabelas e Agenda (#25, #28, #31)                   | Feito; selo "Vídeo pronto" grava na Agenda (#50, #51)                |
+| 2.3     | Roteiros com Tiptap (#37, #42)                                                      | Feito; título longo quebra a linha (#51)                             |
+| 2.4     | Estudos (#36, #40)                                                                  | Feito                                                                |
+| 2.5     | Configurações (#26, #29)                                                            | Feito; o modelo de e-mail de troca vai no pedido ao Codex            |
+| 2.6     | Resumo semanal e lembrete de revisão (#43)                                          | Feito; liga com o pedido ao Codex                                    |
+| 3.1     | IA: Claude, Gemini, ChatGPT, chaves cifradas, Configurações → IA (#32, #34)         | Feito; liga com a `TOKEN_ENCRYPTION_KEY` (pedido ao Codex)           |
+| 3.2     | Voz local com Whisper (#33)                                                         | Feito                                                                |
+| 3.3     | Falar e organizar com a IA, layout automático, Inserir no quadro (#39, #44)         | Feito; Organizar com IA também arruma um quadro pronto (#55, #56)    |
+| 3.4     | Conector MCP (#41, #45, #49)                                                        | Worker no ar; o login liga com a `MCP_ENCRYPTION_KEY` (Codex)        |
+| 4.1     | Exportar PNG e PDF, link só para leitura (#53, #54)                                 | Feito                                                                |
+| 4.2     | Domínio, SPF e DKIM, Supabase Pro                                                   | Fica para quando o projeto crescer (é pago)                          |
+| 4.3     | App de computador com Tauri (#58)                                                   | Feito; instaladores no rascunho de release                           |
 
-Os nove PRs das quatro pilhas entraram em ordem, com commit de merge: #37 → #42 (Roteiros),
-#36 → #40 → #43 (Estudos e e-mails), #39 → #44 (Falar e organizar), #41 → #45 (conector MCP).
-Cada um recebeu a `main` anterior, passou em `pnpm check` e `pnpm e2e` (85 testes no fim) e teve
-o CI verde. O que a junção mudou além de resolver conflitos (tudo em `docs/DECISIONS.md`):
+## O que entrou em 29 nov
 
-- **Um contrato só para criar projetos:** `createProjectRequestSchema` (só fluxo),
-  `createScriptProjectRequestSchema`, `createNotebookProjectRequestSchema` e a união
-  `createAnyProjectRequestSchema` (os três tipos; o `POST /projects` cria caderno para o MCP, e o
-  site continua criando caderno pelo `POST /notebooks`). O #39 e o #41 tinham refeito o mesmo
-  contrato com outros nomes.
-- **"Criar roteiro"** (Falar e organizar) abre o roteiro novo no editor, e a lista do Início tem
-  link para roteiros; um caderno aberto em `/p/<id>` vai para `/estudos/<id>`.
-- **Descadastro dos e-mails:** abrir o link só pergunta; o botão (ou o "um clique" do programa de
-  e-mail, por `POST`) desliga. Os verificadores de link abriam o `GET` e desligavam sozinhos.
-- `organizedToFlow` (MCP) ignora o formato roteiro, que não vira quadro.
-- A imitação do Supabase para o Postgres local (`docs/processo/supabase-local-shim.sql`) ganhou
-  o papel `service_role` e `auth.users.email_confirmed_at`; a migration do #43 e os sete testes de
-  `supabase/tests/` passam nela.
-
-Telas conferidas no navegador contra `docs/telas/` (3, 5, 6, Início, Configurações → Conectores e
-a tela de consentimento `/conectar`), com a API simulada dos testes de ponta a ponta.
+- **Selo na Agenda (#50, #51):** marcar "Vídeo pronto" num cartão grava o evento "Selo marcado"
+  (gatilho no banco, migration `selo_agenda`). O roteiro ganhou título que quebra a linha, e o
+  quadro ganhou os botões de falar e de Organizar com IA.
+- **Buscar e Templates (#52):** Ctrl+K busca fluxos, roteiros e cadernos; a página Templates
+  (`/modelos`) cria um projeto a partir de cada modelo.
+- **Etapa 4.1 (#53, #54):** Compartilhar no quadro baixa PNG e PDF (o PDF é escrito à mão, sem
+  biblioteca) e cria um link só para leitura (`/s/<token>`), que abre sem login e pode ser
+  desligado. A migration `compartilhar` criou `project_shares` e as funções `shared_flow` e
+  `is_shared_image`, as duas chamáveis sem login de propósito (o Security Advisor aponta, e está
+  em `docs/DECISIONS.md`).
+- **Organizar com IA no quadro (#55, #56):** a IA agrupa os blocos em molduras e sugere até três
+  próximos passos; o Trama arruma na grade, mostra a prévia e só troca o quadro ao aplicar.
+- **Quadro livre e logo novo (#57):** arrastar no vazio move o quadro (mouse, dedo e caneta),
+  Shift + arrastar seleciona; o logo é o T no estilo de capa de jogo (painel com sombra
+  deslocada), também no favicon e nos e-mails.
+- **Etapa 4.3 (#58):** app de computador com Tauri 2 (`apps/desktop`), com workflow próprio.
+- **IA desligada avisa antes (#59, #60):** `GET /ai/settings` diz se a IA está ligada no
+  servidor; sem a chave de cifra, Configurações → IA mostra um aviso no lugar do campo da chave e
+  Falar e organizar mostra "IA desligada".
 
 ## Pendências da pessoa dona do projeto (via Codex)
 
-Um pedido só, pronto para colar, em `docs/processo/pedido-codex.md`: chave de envio do Resend,
-chave secreta e modelos de e-mail do login no Supabase, segredos do Worker `trama-api`
-(`TOKEN_ENCRYPTION_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `SUPABASE_SECRET_KEY`) e `API_URL`, e o
-segredo `MCP_ENCRYPTION_KEY` do conector MCP. Até lá, os e-mails da API (boas-vindas, resumo e lembrete), a IA e o
-conector MCP ficam desligados em produção; o resto funciona.
+Um pedido só, pronto para colar, em `docs/processo/pedido-codex.md`:
+
+- Resend: a chave de envio.
+- Supabase: a chave secreta e os modelos de e-mail do login (troca de e-mail e nova senha).
+- Worker `trama-api`: os segredos `TOKEN_ENCRYPTION_KEY`, `RESEND_API_KEY`, `EMAIL_FROM` e
+  `SUPABASE_SECRET_KEY`, e a variável `API_URL`.
+- Worker `trama-mcp`: o segredo `MCP_ENCRYPTION_KEY`.
+
+Até lá ficam desligados em produção os e-mails da API (boas-vindas, resumo e lembrete), a IA
+(Falar e organizar, Organizar com IA) e o login do conector MCP; o resto funciona.
 
 Conectores do Claude nesta conta: o do Supabase enxerga o projeto `trama` (o Claude Code aplica
-migrations e lê o Security Advisor sozinho). O da Cloudflare ("Cloudflare Developer Platform")
-está na conta dos Workers do Trama: ele cria KV, D1 e R2 e lista Workers, mas não grava segredos
-nem variáveis de Worker (isso fica no pedido ao Codex). O namespace KV do conector MCP
-(`trama-mcp-oauth`) foi criado por ele em 29 nov.
+migrations, roda SQL e lê o Security Advisor). O da Cloudflare ("Cloudflare Developer Platform")
+está na conta dos Workers do Trama: cria KV, D1 e R2 e lista Workers, mas não grava segredos nem
+variáveis de Worker. Por isso os segredos vão no pedido ao Codex.
 
 ## Pontos para a revisão do Codex e melhorias anotadas
 
-- A seção IA de Configurações mostra o campo da chave mesmo sem a `TOKEN_ENCRYPTION_KEY` no
-  Worker; salvar dá erro em vez de avisar antes ("a IA ainda não está ligada neste ambiente").
 - A troca de senha confere a senha atual só no navegador (`secure_password_change` está desligado
   no Supabase, como na etapa 0.3).
-- O Security Advisor aponta três funções `security definer` chamáveis por quem tem login
-  (`claim_drive_notice`, `claim_welcome_email`, `release_welcome_email`): são intencionais, mexem
-  só na linha da própria pessoa e têm limite (`docs/DECISIONS.md`, etapa 1.6).
-- O selo "Vídeo pronto" ainda não gera evento na Agenda (só o status do projeto "concluído").
+- O Security Advisor aponta funções `security definer`, todas intencionais e documentadas em
+  `docs/DECISIONS.md`:
+  - chamáveis por quem tem login: `claim_drive_notice`, `claim_welcome_email`,
+    `release_welcome_email`;
+  - chamáveis sem login, pelo link só para leitura: `shared_flow`, `is_shared_image`.
 - Voz: WebGPU de verdade não foi testado (só WASM); a escolha do modelo padrão (base ou small)
   com voz humana fica com a pessoa dona do projeto.
-- Roteiro: título longo é cortado no fim da linha em vez de quebrar (tela 3, campo de título).
 - Falar e organizar: a prévia do fluxo é o layout de verdade em miniatura, e o texto dos blocos
   fica pequeno demais para ler num resultado grande.
-- O site é construído com `VITE_MCP_URL` mesmo antes de o Worker `trama-mcp` existir; até a
-  Parte B, Configurações → Conectores mostra erro de conexão.
 - O remetente de teste do Resend (`onboarding@resend.dev`) só entrega no e-mail da própria conta:
   para outras pessoas receberem, é preciso domínio próprio (etapa 4.2, paga).
+- App de computador sem assinatura (paga): o Windows e o macOS avisam na primeira vez
+  (`docs/DEPLOY.md`).
 
 ## Próximos passos, em ordem
 
 1. Codex: o pedido de `docs/processo/pedido-codex.md`.
-2. Etapa 4.1 (exportar PNG/PDF e link só para leitura) e 4.3 (Tauri).
-3. Repetir o teste de fumaça em produção e pedir a revisão final do Codex (veja `AGENTS.md`).
+2. Depois dele, repetir o teste de fumaça (`docs/processo/teste-de-fumaca-producao.cjs`) com a IA
+   ligada: Configurações → IA mostra os provedores, e Organizar com IA arruma de verdade com uma
+   chave real.
+3. Revisão final do Codex no GitHub (veja `AGENTS.md`, "Branches, commits e PRs").
+4. Quando o projeto crescer: etapa 4.2 (domínio, SPF e DKIM, Supabase Pro), por decisão da pessoa
+   dona do projeto.
 
 ## Como continuar (processo que vinha funcionando)
 
-- **Quem faz o quê:** o Claude Code coordena; o trabalho grande vai para agentes (Sonnet, esforço
-  médio ou alto) em worktrees isolados, em pacotes grandes, com o roteiro de
-  `docs/processo/roteiro-dos-agentes.md`. O coordenador revisa cada PR (contrato, migrations,
-  segurança), resolve conflitos, confere no navegador e faz o merge. O limite de 5 horas do
-  Sonnet acaba em cerca de uma hora com 3 ou 4 agentes; depois de voltar, os agentes retomam de
-  onde pararam.
 - **pnpm 12 de verdade** (`npm install -g pnpm@12`); a troca automática a partir do pnpm 10 deixa
   um binário quebrado. O container da nuvem vem com essa troca: instale antes do primeiro
   `pnpm check`, ou o Turborepo falha com "Exec format error".
+- **PRs empilhados:** mudança no core num PR só dela, a tela no seguinte (base = branch do core).
+  Merge em ordem, com commit de merge, quando o CI estiver verde; o seguinte passa a apontar para
+  a `main`.
 - **Conflitos repetidos:** `git config rerere.enabled true` guarda cada resolução e a reaplica
   quando o mesmo conflito volta (por exemplo, ao refazer o merge da `main` numa branch).
 - **Postgres local para testar migrations:** um Postgres 16 com a imitação mínima do Supabase em
-  `docs/processo/supabase-local-shim.sql` (papéis `anon`/`authenticated`, `auth.users`,
-  `auth.uid()` e o `storage`). Criar um banco base, aplicar o shim e as migrations em ordem, e
-  rodar os testes de `supabase/tests/` (cada um termina em `rollback`).
+  `docs/processo/supabase-local-shim.sql` (papéis `anon`/`authenticated`/`service_role`,
+  `auth.users`, `auth.uid()` e o `storage`). Criar um banco base, aplicar o shim e as migrations
+  em ordem, e rodar os testes de `supabase/tests/` (cada um termina em `rollback`).
 - **Migration em produção:** só com a aprovação da pessoa dona (o `apply_migration` do conector
   do Supabase pede). Depois, renomear o arquivo para a versão aplicada.
 - **Conflitos em `docs/DECISIONS.md`:** `python3 docs/processo/resolver-decisions.py docs/DECISIONS.md`
   mantém as duas partes (primeiro a da `main`).
+- **Teste em produção:** `node docs/processo/teste-de-fumaca-producao.cjs <pasta> <e-mail>` com um
+  e-mail `fumaca-<n>@example.com`; depois, apagar a conta pelo SQL do conector do Supabase
+  (`delete from auth.users where email = '<o e-mail>'`, que leva os projetos e os links junto).
 - **Nunca:** segredo no repositório ou no chat, plano pago, merge com CI vermelho, dado de teste
   deixado em produção.
