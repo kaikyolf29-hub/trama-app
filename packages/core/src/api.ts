@@ -30,28 +30,31 @@ export const createProjectRequestSchema = z.object({
   content: flowContentSchema.optional(),
 });
 
-/** Criar um roteiro (só o conector MCP usa por enquanto). Sem conteúdo, nasce vazio. */
-export const createScriptRequestSchema = z.object({
+/** Criar roteiro (etapa 2.3): sem conteúdo, o roteiro começa sem cenas. */
+export const createScriptProjectRequestSchema = z.object({
   kind: z.literal('script'),
   title: projectTitleSchema.default('Sem título'),
   content: scriptContentSchema.optional(),
 });
 
-/** Criar um caderno de Estudos (só o conector MCP usa por enquanto). Sem conteúdo, nasce vazio. */
-export const createNotebookRequestSchema = z.object({
+/**
+ * Criar um caderno pelo `POST /projects` (o conector MCP usa). O site cria pelo `POST /notebooks`,
+ * com `createNotebookRequestSchema`; os dois gravam o mesmo projeto. Sem conteúdo, nasce vazio.
+ */
+export const createNotebookProjectRequestSchema = z.object({
   kind: z.literal('notebook'),
   title: projectTitleSchema.default('Sem título'),
   content: notebookContentSchema.optional(),
 });
 
 /**
- * `POST /projects` aceita os três tipos. O site continua criando só fluxos (`createProjectRequestSchema`,
- * acima); roteiros e cadernos chegam pelo conector MCP (etapa 3.4) e pelos editores da V1.
+ * Criar fluxo, roteiro ou caderno (`POST /projects`), escolhido por `kind`.
+ * `createProjectRequestSchema` continua sendo só o de fluxo.
  */
 export const createAnyProjectRequestSchema = z.discriminatedUnion('kind', [
   createProjectRequestSchema,
-  createScriptRequestSchema,
-  createNotebookRequestSchema,
+  createScriptProjectRequestSchema,
+  createNotebookProjectRequestSchema,
 ]);
 
 /**
@@ -74,6 +77,16 @@ export const updateProjectRequestSchema = z
  */
 export const saveProjectRequestSchema = z.object({
   content: flowContentSchema,
+  title: projectTitleSchema.optional(),
+  baseRevision: revisionSchema,
+});
+
+/**
+ * Salvar um roteiro (`PUT /projects/:id` de um projeto `script`). O corpo não diz o tipo: a API
+ * olha o tipo do projeto gravado e valida o conteúdo com o esquema certo.
+ */
+export const saveScriptRequestSchema = z.object({
+  content: scriptContentSchema,
   title: projectTitleSchema.optional(),
   baseRevision: revisionSchema,
 });
@@ -107,7 +120,10 @@ export const apiErrorSchema = z.object({ error: z.string().min(1) });
 
 export type ProjectSummary = z.infer<typeof projectSummarySchema>;
 export type CreateProjectRequest = z.input<typeof createProjectRequestSchema>;
+export type CreateScriptProjectRequest = z.input<typeof createScriptProjectRequestSchema>;
+export type CreateNotebookProjectRequest = z.input<typeof createNotebookProjectRequestSchema>;
 export type CreateAnyProjectRequest = z.input<typeof createAnyProjectRequestSchema>;
+export type SaveScriptRequest = z.infer<typeof saveScriptRequestSchema>;
 export type UpdateProjectRequest = z.infer<typeof updateProjectRequestSchema>;
 export type SaveProjectRequest = z.infer<typeof saveProjectRequestSchema>;
 export type SaveProjectResponse = z.infer<typeof saveProjectResponseSchema>;

@@ -938,12 +938,15 @@ export const organizeInputSchema = aiOrganizeRequestSchema.extend({
 });
 export type OrganizeInput = z.infer<typeof organizeInputSchema>;
 
-/** O fluxo que sai do resultado da IA, ou `null` no formato "prompt" (que não vira quadro). */
+/**
+ * O fluxo que sai do resultado da IA, ou `null` nos formatos "prompt" e "script" (que não viram
+ * quadro: o roteiro vira um projeto de roteiro, com `criar_roteiro`).
+ */
 export function organizedToFlow(
   response: AiOrganizeResponse,
   options: AiFlowOptions = {},
 ): { title: string; content: FlowContent } | null {
-  if (response.format === 'prompt') return null;
+  if (response.format === 'prompt' || response.format === 'script') return null;
   return {
     title: aiSuggestedTitle(response.output.title),
     content: aiOutputToFlow(response.output, options),

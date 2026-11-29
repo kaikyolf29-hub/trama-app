@@ -22,5 +22,7 @@ export * from './templates';
 export * from './profile';
 export * from './ai';
 export * from './ai-flow';
+export * from './ai-layout';
+export * from './ai-script';
 export * from './mcp';
 export * from './mcp-tools';

@@ -1,5 +1,5 @@
 import { createMemoryHistory } from '@tanstack/react-router';
-import { createEmptyFlow, flowTemplates, type FlowProject } from '@trama/core';
+import { createEmptyFlow, projectTemplates, type FlowProject } from '@trama/core';
 import {
   cleanup,
   fireEvent,
@@ -82,7 +82,7 @@ describe('Início: modelos', () => {
     );
     const templates = within(screen.getByRole('region', { name: 'Começar algo novo' }));
     expect(templates.getAllByRole('button').map((button) => button.textContent)).toEqual(
-      flowTemplates.map((template) => `${template.title}${template.description}`),
+      projectTemplates.map((template) => `${template.title}${template.description}`),
     );
     expect(screen.getByRole('region', { name: /Google Drive/ })).toBeDefined();
   });
@@ -94,9 +94,19 @@ describe('Início: modelos', () => {
     expect(fake.projects.size).toBe(1);
     const [created] = [...fake.projects.values()];
     expect(created?.title).toBe('Aula por etapas');
-    expect(created?.content.frames).toHaveLength(4);
-    expect(created?.content.presentation).toHaveLength(4);
+    expect(created?.kind === 'flow' && created.content.frames).toHaveLength(4);
+    expect(created?.kind === 'flow' && created.content.presentation).toHaveLength(4);
     expect(await screen.findByRole('heading', { name: 'Aula por etapas' })).toBeDefined();
+  });
+
+  it('"Roteiro de vídeo" cria um roteiro em texto, com cenas de exemplo, e abre o editor', async () => {
+    const { fake, history } = renderHome();
+    fireEvent.click(await screen.findByRole('button', { name: /Roteiro de vídeo/ }));
+    await waitFor(() => expect(history.location.pathname).toMatch(/^\/p\//));
+    const [created] = [...fake.projects.values()];
+    expect(created).toMatchObject({ kind: 'script', title: 'Roteiro de vídeo' });
+    expect(created?.kind === 'script' && created.content.scenes.length).toBeGreaterThanOrEqual(3);
+    expect(await screen.findByRole('textbox', { name: 'Texto do roteiro' })).toBeDefined();
   });
 
   it('o fluxo em branco abre vazio, como "Sem título"', async () => {
@@ -166,6 +176,17 @@ describe('Início: recentes', () => {
         name: /Status de Roteiro do episódio/,
       }),
     ).toHaveProperty('value', 'done');
+  });
+
+  it('roteiro criado pela IA aparece na lista com o tipo e abre pelo nome', async () => {
+    const script = { ...project(2, { title: 'O gato sem memória' }), kind: 'script' };
+    renderHome([project(1, { title: 'Aula de edição' }, 5), script as unknown as FlowProject]);
+    await screen.findByText('O gato sem memória');
+    const row = rowOf('O gato sem memória');
+    expect(within(row).getByText('Roteiro')).toBeDefined();
+    expect(within(row).getByRole('link', { name: 'O gato sem memória' }).getAttribute('href')).toBe(
+      `/p/${script.id}`,
+    );
   });
 
   it('abre o projeto pelo nome', async () => {
