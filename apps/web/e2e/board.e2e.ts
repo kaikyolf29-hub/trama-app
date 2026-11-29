@@ -87,6 +87,23 @@ test.describe('quadro de exemplo', () => {
     await context.close();
   });
 
+  test('no celular: sem minimapa, e o "+" cresce o mapa com um toque', async ({ browser }) => {
+    const context = await browser.newContext({
+      hasTouch: true,
+      isMobile: true,
+      viewport: { width: 390, height: 844 },
+    });
+    const phone = await context.newPage();
+    await phone.goto('/exemplo');
+    await board.ready(phone);
+    await expect(phone.locator('.react-flow__minimap')).toHaveCount(0);
+    await expect(phone.getByRole('button', { name: 'Ajustar' })).toBeVisible();
+    await board.node(phone, 'nota-comentario').tap();
+    await phone.getByRole('button', { name: 'Ideia ao lado (Enter)' }).tap();
+    await expect(board.nodes(phone)).toHaveCount(NODES + 1);
+    await context.close();
+  });
+
   test('clique duplo no bloco edita o texto', async ({ page }) => {
     const note = board.node(page, 'ideia-erros');
     await expect(note).toContainText('Erros que todo iniciante comete');
