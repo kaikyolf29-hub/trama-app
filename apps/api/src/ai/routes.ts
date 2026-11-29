@@ -9,6 +9,9 @@ import {
   aiProviderSchema,
   aiSettingsResponseSchema,
   aiSettingsSchema,
+  aiTidyRequestSchema,
+  aiTidyResponseSchema,
+  flowOutline,
   saveAiKeyRequestSchema,
   type AiErrorCode,
   type AiSettings,
@@ -239,6 +242,45 @@ export function aiRoutes() {
           provider: prepared.settings.provider,
           model: prepared.settings.model,
           ...estimate,
+        }),
+      );
+    }),
+  );
+
+  /**
+   * Arrumar o quadro (botão "Organizar com IA" do quadro): o fluxo é validado pelo core, o resumo
+   * (`flowOutline`) é montado aqui, e a IA devolve grupos e sugestões; quem aplica é o site, com
+   * `applyTidy`. Conta como "organizar" no limite por minuto.
+   */
+  routes.post('/tidy', (c) =>
+    guarded(c, async () => {
+      const request = aiTidyRequestSchema.safeParse(await body(c));
+      if (!request.success) return c.json({ error: 'O quadro enviado não é válido.' }, 400);
+      if (request.data.flow.blocks.length === 0) {
+        return c.json({ error: 'O quadro está vazio: ainda não há o que arrumar.' }, 400);
+      }
+      const { uid, vault } = await whoAndVault(c);
+      if (!uid) return c.json({ error: 'Entre na sua conta para continuar.' }, 401);
+      if (!vault) return fail(c, 'not_configured', NOT_CONFIGURED);
+      const wait = limited(c, 'organize', uid);
+      if (wait) return wait;
+      const settings = await c.var.deps.ai(c.env ?? {}, c.var.token).getSettings();
+      if (!settings) return fail(c, 'no_settings', NO_SETTINGS);
+      const ready = await providerWithKey(c, settings.provider, uid, vault);
+      if (ready instanceof Response) return ready;
+      const result = await ready.organize({
+        model: settings.model,
+        effort: settings.effort,
+        format: 'tidy',
+        text: flowOutline(request.data.flow),
+      });
+      if (result.format !== 'tidy') throw new Error('o provedor devolveu outro formato');
+      return c.json(
+        aiTidyResponseSchema.parse({
+          provider: settings.provider,
+          model: settings.model,
+          usage: result.usage,
+          output: result.output,
         }),
       );
     }),

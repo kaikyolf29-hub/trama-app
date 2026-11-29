@@ -1,4 +1,4 @@
-import type { AiFlowOutput, AiPromptOutput, AiScriptOutput } from '@trama/core';
+import type { AiFlowOutput, AiPromptOutput, AiScriptOutput, AiTidyOutput } from '@trama/core';
 
 /**
  * Peças comuns dos prompts do Trama. Cada prompt (um arquivo por formato, com a versão no nome)
@@ -9,8 +9,8 @@ import type { AiFlowOutput, AiPromptOutput, AiScriptOutput } from '@trama/core';
 
 /** Um prompt pronto para enviar: o texto de sistema, um exemplo e como montar a mensagem. */
 export interface OrganizePrompt<Output> {
-  /** Formato do pedido a que ele serve. */
-  id: 'flow' | 'script' | 'plan' | 'prompt';
+  /** Formato do pedido a que ele serve (`tidy`: arrumar um quadro que já existe). */
+  id: 'flow' | 'script' | 'plan' | 'prompt' | 'tidy';
   /** Sobe a cada mudança que altera a saída. */
   version: number;
   /** Instruções fixas (a parte que não muda de pedido para pedido). */
@@ -23,6 +23,12 @@ export interface OrganizePrompt<Output> {
 export function wrapSpeech(text: string): string {
   const safe = text.replaceAll(/<\/?fala>/gi, (tag) => tag.replace('<', '< '));
   return `<fala>\n${safe}\n</fala>`;
+}
+
+/** Tag que envolve o resumo do quadro (arrumar); um "</quadro>" no texto não fecha antes da hora. */
+export function wrapBoard(text: string): string {
+  const safe = text.replaceAll(/<\/?quadro>/gi, (tag) => tag.replace('<', '< '));
+  return `<quadro>\n${safe}\n</quadro>`;
 }
 
 /** O que vale para todo prompt: quem fala, de onde vem o texto e o que nunca fazer. */
@@ -48,7 +54,7 @@ Responda só com o JSON no formato pedido, sem texto antes ou depois. Todo campo
 /** O exemplo, escrito no formato que o prompt mostra ao modelo. */
 export function renderExample(
   input: string,
-  output: AiFlowOutput | AiPromptOutput | AiScriptOutput,
+  output: AiFlowOutput | AiPromptOutput | AiScriptOutput | AiTidyOutput,
 ): string {
   return `<exemplo>
 <fala>

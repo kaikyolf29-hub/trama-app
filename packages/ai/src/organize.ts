@@ -2,16 +2,16 @@ import {
   aiFlowOutputSchema,
   aiPromptOutputSchema,
   aiScriptOutputSchema,
+  aiTidyOutputSchema,
   type AiFlowOutput,
-  type AiOrganizeFormat,
   type AiPromptOutput,
   type AiScriptOutput,
   type AiUsage,
 } from '@trama/core';
 import { z } from 'zod';
-import { ORGANIZE_PROMPTS, wrapSpeech } from '../prompts';
+import { ORGANIZE_PROMPTS, TIDY_PROMPT, wrapBoard, wrapSpeech } from '../prompts';
 import { messages } from './errors';
-import type { OrganizeResult } from './types';
+import type { AiTask, OrganizeResult } from './types';
 
 /** Tokens de saída que cada pedido pode usar (raciocínio incluído). */
 export const MAX_OUTPUT_TOKENS = 16_000;
@@ -28,7 +28,15 @@ export interface PreparedRequest {
   schemaName: string;
 }
 
-export function prepareRequest(format: AiOrganizeFormat, text: string): PreparedRequest {
+export function prepareRequest(format: AiTask, text: string): PreparedRequest {
+  if (format === 'tidy') {
+    return {
+      system: TIDY_PROMPT.system,
+      user: wrapBoard(text),
+      schema: SCHEMAS.tidy,
+      schemaName: SCHEMA_NAMES.tidy,
+    };
+  }
   const prompt = ORGANIZE_PROMPTS[format];
   return {
     system: prompt.system,
@@ -43,24 +51,27 @@ const SCHEMAS = {
   plan: aiFlowOutputSchema,
   script: aiScriptOutputSchema,
   prompt: aiPromptOutputSchema,
-} as const satisfies Record<AiOrganizeFormat, z.ZodType>;
+  tidy: aiTidyOutputSchema,
+} as const satisfies Record<AiTask, z.ZodType>;
 
 const SCHEMA_NAMES = {
   flow: 'trama_fluxo',
   plan: 'trama_fluxo',
   script: 'trama_roteiro',
   prompt: 'trama_prompt',
-} as const satisfies Record<AiOrganizeFormat, string>;
+  tidy: 'trama_arrumar',
+} as const satisfies Record<AiTask, string>;
 
 /**
  * Valida a saída com o esquema do core, de novo, venha de onde vier (o provedor já tentou
  * seguir o esquema, mas só o core garante as ligações entre as partes).
  */
-export function finishOutput(
-  format: AiOrganizeFormat,
-  raw: unknown,
-  usage: AiUsage,
-): OrganizeResult {
+export function finishOutput(format: AiTask, raw: unknown, usage: AiUsage): OrganizeResult {
+  if (format === 'tidy') {
+    const parsed = aiTidyOutputSchema.safeParse(raw);
+    if (!parsed.success) throw messages.badOutput();
+    return { format, output: parsed.data, usage };
+  }
   if (format === 'prompt') {
     const parsed = aiPromptOutputSchema.safeParse(raw);
     if (!parsed.success) throw messages.badOutput();
