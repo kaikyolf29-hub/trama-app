@@ -181,6 +181,7 @@ function PresenterView({ flow, title, media, onExit }: PresenterProps) {
       stepCount,
       setStep: noop,
       removeNode: noop,
+      resized: noop,
       resolveImage: media.resolveImage,
     }),
     [media, stepCount],

@@ -1,5 +1,5 @@
-import type { Arrow, Block, FlowContent, Frame } from '@trama/core';
-import { snapToGrid } from '@trama/core';
+import type { Arrow, Block, FlowContent, Frame, Size } from '@trama/core';
+import { GRID_SIZE, snapToGrid } from '@trama/core';
 import type { Edge, Node } from '@xyflow/react';
 
 /** Dados de um nó de bloco no React Flow. */
@@ -78,11 +78,21 @@ export function toReactFlow(flow: FlowContent): { nodes: CanvasNode[]; edges: Ca
   return { nodes: [...frameNodes, ...blockNodes], edges };
 }
 
+/** Menor lado que um bloco ou moldura pode ficar ao mudar de tamanho pelos cantos. */
+export const MIN_SIDE = GRID_SIZE * 4;
+
 /**
- * Do React Flow de volta para o core: posições absolutas, encaixadas na grade de 8 px.
- * O resto de cada bloco e moldura vem dos dados originais, sem perder nada.
+ * Do React Flow de volta para o core: posições absolutas, encaixadas na grade de 8 px. Os nós em
+ * `resized` (redimensionados pelos cantos) levam o tamanho que o nó mostra, também na grade; os
+ * outros ficam com o tamanho guardado (o nó pode estar um instante atrás, como as etapas que
+ * acabaram de crescer). O resto de cada bloco e moldura vem dos dados originais.
  */
-export function fromReactFlow(flow: FlowContent, nodes: CanvasNode[]): FlowContent {
+export function fromReactFlow(
+  flow: FlowContent,
+  nodes: CanvasNode[],
+  resized: Iterable<string> = [],
+): FlowContent {
+  const sized = new Set(resized);
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const absolute = (node: CanvasNode): { x: number; y: number } => {
     const parent = node.parentId ? byId.get(node.parentId) : undefined;
@@ -96,9 +106,28 @@ export function fromReactFlow(flow: FlowContent, nodes: CanvasNode[]): FlowConte
     return { x: snapToGrid(x), y: snapToGrid(y) };
   };
 
+  // Só muda o tamanho de quem o nó mostra diferente: uma imagem fora da grade não é arredondada.
+  const measure = (id: string, stored: Size): Size => {
+    const node = sized.has(id) ? byId.get(id) : undefined;
+    if (!node?.width || !node.height) return stored;
+    if (node.width === stored.width && node.height === stored.height) return stored;
+    return {
+      width: Math.max(MIN_SIDE, snapToGrid(node.width)),
+      height: Math.max(MIN_SIDE, snapToGrid(node.height)),
+    };
+  };
+
   return {
     ...flow,
-    frames: flow.frames.map((frame) => ({ ...frame, position: place(frame.id, frame.position) })),
-    blocks: flow.blocks.map((block) => ({ ...block, position: place(block.id, block.position) })),
+    frames: flow.frames.map((frame) => ({
+      ...frame,
+      position: place(frame.id, frame.position),
+      size: measure(frame.id, frame.size),
+    })),
+    blocks: flow.blocks.map((block) => ({
+      ...block,
+      position: place(block.id, block.position),
+      size: measure(block.id, block.size),
+    })),
   };
 }

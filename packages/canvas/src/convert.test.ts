@@ -1,7 +1,7 @@
 import { flowContentSchema } from '@trama/core';
 import { videoFlowExample } from '@trama/core/fixtures';
 import { describe, expect, it } from 'vitest';
-import { fromReactFlow, toReactFlow, type CanvasNode } from './convert';
+import { fromReactFlow, MIN_SIDE, toReactFlow, type CanvasNode } from './convert';
 
 const flow = flowContentSchema.parse(videoFlowExample);
 
@@ -61,5 +61,30 @@ describe('fromReactFlow', () => {
       y: 128,
     });
     expect(flowContentSchema.safeParse(next).success).toBe(true);
+  });
+
+  it('guarda o tamanho novo de quem mudou pelos cantos, na grade e com um mínimo', () => {
+    const { nodes } = toReactFlow(flow);
+    const resized = nodes.map((node): CanvasNode => {
+      if (node.id === 'frame-video') return { ...node, width: 1203, height: 701 };
+      if (node.id === 'card-projeto') return { ...node, width: 9, height: 5 };
+      return node;
+    });
+    // Sem dizer quem foi redimensionado, o tamanho guardado vale (o nó pode estar atrasado).
+    expect(fromReactFlow(flow, resized)).toEqual(flow);
+    const next = fromReactFlow(flow, resized, ['frame-video', 'card-projeto']);
+    expect(next.frames.find((frame) => frame.id === 'frame-video')?.size).toEqual({
+      width: 1200,
+      height: 704,
+    });
+    expect(next.blocks.find((block) => block.id === 'card-projeto')?.size).toEqual({
+      width: MIN_SIDE,
+      height: MIN_SIDE,
+    });
+    // Quem não mudou fica com o tamanho guardado, mesmo fora da grade.
+    const others = next.blocks.filter((block) => block.id !== 'card-projeto');
+    expect(others.map((block) => block.size)).toEqual(
+      flow.blocks.filter((block) => block.id !== 'card-projeto').map((block) => block.size),
+    );
   });
 });

@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { board } from './support/board';
 import { expect, test } from './support/fixtures';
 
@@ -220,5 +221,73 @@ test.describe('quadro de exemplo', () => {
     await expect(label).not.toHaveText('100%');
     await page.getByRole('button', { name: 'Ajustar' }).click();
     await expect(label).toHaveText('100%');
+  });
+});
+
+test.describe('molduras soltas, como no Miro', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/exemplo');
+    await board.ready(page);
+  });
+
+  const box = async (locator: Locator) => {
+    const found = await locator.boundingBox();
+    if (!found) throw new Error('fora da tela');
+    return found;
+  };
+
+  test('arrastar uma nota para fora da moldura solta ela: a moldura anda sem levar a nota', async ({
+    page,
+  }) => {
+    const frame = board.node(page, 'frame-ideias');
+    const note = board.node(page, 'ideia-erros');
+    const sibling = board.node(page, 'ideia-davinci');
+    const frameBox = await box(frame);
+    const start = await board.center(note);
+    // Para baixo, bem fora da moldura.
+    await board.drag(page, start, { x: start.x, y: frameBox.y + frameBox.height + 120 });
+    const noteBefore = await box(note);
+    const siblingBefore = await box(sibling);
+
+    const title = page.getByText('Ideias · próximos vídeos');
+    const grip = await board.center(title);
+    await board.drag(page, grip, { x: grip.x - 160, y: grip.y });
+
+    const noteAfter = await box(note);
+    const siblingAfter = await box(sibling);
+    expect(Math.abs(noteAfter.x - noteBefore.x)).toBeLessThan(2);
+    expect(siblingBefore.x - siblingAfter.x).toBeGreaterThan(100);
+  });
+
+  test('puxar o canto da moldura aumenta o tamanho dela', async ({ page }) => {
+    const frame = board.node(page, 'frame-ideias');
+    await page.getByText('Ideias · próximos vídeos').click();
+    const corner = frame.locator('.react-flow__resize-control.bottom.right');
+    await expect(corner).toBeVisible();
+    const before = await box(frame);
+    const from = await board.center(corner);
+    await board.drag(page, from, { x: from.x + 160, y: from.y + 120 });
+    const after = await box(frame);
+    expect(after.width - before.width).toBeGreaterThan(120);
+    expect(after.height - before.height).toBeGreaterThan(80);
+  });
+
+  test('soltar uma nota dentro de outra moldura: ela passa a andar com essa moldura', async ({
+    page,
+  }) => {
+    const target = board.node(page, 'frame-video');
+    const note = board.node(page, 'ideia-erros');
+    const targetBox = await box(target);
+    // O meio da nota cai no canto de baixo à esquerda da moldura "Vídeo".
+    await board.drag(page, await board.center(note), {
+      x: targetBox.x + 120,
+      y: targetBox.y + targetBox.height - 80,
+    });
+    const before = await box(note);
+    const title = page.getByText(/^Vídeo · /);
+    const grip = await board.center(title);
+    await board.drag(page, grip, { x: grip.x, y: grip.y - 80 });
+    const after = await box(note);
+    expect(before.y - after.y).toBeGreaterThan(50);
   });
 });

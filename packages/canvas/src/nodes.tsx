@@ -1,9 +1,19 @@
 import { cn } from '@trama/ui';
-import { Handle, Position, type NodeProps } from '@xyflow/react';
+import {
+  Handle,
+  NodeResizeControl,
+  Position,
+  type ControlPosition,
+  type NodeProps,
+} from '@xyflow/react';
 import { BlockView } from './block-views';
 import { ContextBar } from './context-bar';
 import { useCanvas } from './canvas-context';
-import type { BlockNode as BlockNodeType, FrameNode as FrameNodeType } from './convert';
+import {
+  MIN_SIDE,
+  type BlockNode as BlockNodeType,
+  type FrameNode as FrameNodeType,
+} from './convert';
 import { EditableText } from './EditableText';
 
 const SIDES = [
@@ -39,6 +49,40 @@ export function SideHandles({ visible, inert = false }: { visible: boolean; iner
   );
 }
 
+const CORNERS: ControlPosition[] = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
+
+/**
+ * Os quatro cantos para mudar o tamanho (como no Miro), só no nó selecionado. Nos lados ficam os
+ * pontos azuis das setas; por isso os cantos, e não as bordas inteiras.
+ */
+function CornerResizers({
+  id,
+  visible,
+  keepAspectRatio = false,
+}: {
+  id: string;
+  visible: boolean;
+  keepAspectRatio?: boolean;
+}) {
+  const { resized } = useCanvas();
+  if (!visible) return null;
+  return (
+    <>
+      {CORNERS.map((position) => (
+        <NodeResizeControl
+          key={position}
+          position={position}
+          minWidth={MIN_SIDE}
+          minHeight={MIN_SIDE}
+          keepAspectRatio={keepAspectRatio}
+          onResizeEnd={() => resized(id)}
+          className="size-3! rounded-xs! border-2! border-selection! bg-canvas!"
+        />
+      ))}
+    </>
+  );
+}
+
 /** Um bloco no quadro. Clique duplo edita o texto. */
 export function BlockNode({ id, data, selected, dragging }: NodeProps<BlockNodeType>) {
   const { editingId, startEditing } = useCanvas();
@@ -57,12 +101,20 @@ export function BlockNode({ id, data, selected, dragging }: NodeProps<BlockNodeT
     >
       <BlockView block={block} editing={editing} />
       <SideHandles visible={selected && !editing} />
+      <CornerResizers
+        id={id}
+        visible={selected && !editing && !block.locked && !dragging}
+        keepAspectRatio={block.type === 'image'}
+      />
       <ContextBar id={id} block={block} hidden={editing || block.locked || dragging} />
     </div>
   );
 }
 
-/** Moldura: agrupa blocos e dá nome à seção. O nome fica acima da borda e edita no clique duplo. */
+/**
+ * Moldura: agrupa blocos e dá nome à seção. O nome fica acima da borda e edita no clique duplo.
+ * Os cantos mudam o tamanho; arrastar um bloco para fora solta ele, e para dentro põe nela.
+ */
 export function FrameNode({ id, data, selected, dragging }: NodeProps<FrameNodeType>) {
   const { editingId, startEditing, stopEditing, updateFrame } = useCanvas();
   const editing = editingId === id;
@@ -100,6 +152,7 @@ export function FrameNode({ id, data, selected, dragging }: NodeProps<FrameNodeT
         </EditableText>
       </div>
       <SideHandles visible={selected} />
+      <CornerResizers id={id} visible={selected && !editing && !frame.locked && !dragging} />
       <ContextBar id={id} hidden={editing || frame.locked || dragging} />
     </div>
   );

@@ -179,4 +179,59 @@ test.describe('projeto aberto no quadro (/p/<id>)', () => {
     await expect(page).toHaveURL('/');
     await expect(page.getByRole('link', { name: 'Minha aula' })).toBeVisible();
   });
+
+  test('soltar a nota numa moldura grava a moldura; tirar de lá grava solta', async ({
+    page,
+    api,
+    signIn,
+  }) => {
+    await signIn();
+    const withFrame = flowContentSchema.parse({
+      ...content,
+      frames: [
+        {
+          id: 'secao',
+          title: 'Seção',
+          position: { x: 0, y: 240 },
+          size: { width: 640, height: 320 },
+        },
+      ],
+    });
+    const project = api.seed({ title: 'Minha aula', revision: REVISION, content: withFrame });
+    await page.goto(`/p/${project.id}`);
+    await board.ready(page);
+    const frameOfNote = () =>
+      api.lastSave(project.id)?.content.blocks.find((block) => block.id === 'nota')?.frameId;
+    const section = board.node(page, 'secao');
+    // A câmera se ajusta ao fluxo logo depois de abrir: mede só quando a moldura parar.
+    let previous = '';
+    await expect
+      .poll(async () => {
+        const now = JSON.stringify(await section.boundingBox());
+        const still = now === previous;
+        previous = now;
+        return still;
+      })
+      .toBe(true);
+    const area = await section.boundingBox();
+    if (!area) throw new Error('moldura fora da tela');
+    const note = board.node(page, 'nota');
+
+    await board.drag(page, await board.center(note), {
+      x: area.x + area.width / 2,
+      y: area.y + area.height / 2,
+    });
+    await expect(saveStatus(page)).toContainText('Alterações não salvas');
+    await expect(saveStatus(page)).toContainText('Salvo');
+    expect(frameOfNote()).toBe('secao');
+
+    await board.drag(page, await board.center(note), {
+      x: area.x + area.width / 2,
+      y: area.y - 160,
+    });
+    await expect(saveStatus(page)).toContainText('Alterações não salvas');
+    await expect(saveStatus(page)).toContainText('Salvo');
+    expect(api.saves).toHaveLength(2);
+    expect(frameOfNote()).toBeUndefined();
+  });
 });

@@ -17,6 +17,8 @@ export interface CanvasActions {
   stepCount: number;
   setStep: (id: string, target: StepTarget) => void;
   removeNode: (id: string) => void;
+  /** O nó acabou de mudar de tamanho pelos cantos: o quadro grava (e acerta as molduras). */
+  resized: (id: string) => void;
   /** Endereço para mostrar uma imagem guardada (veja `CanvasMedia`). */
   resolveImage: CanvasMedia['resolveImage'];
 }
