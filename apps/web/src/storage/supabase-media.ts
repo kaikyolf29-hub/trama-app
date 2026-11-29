@@ -69,3 +69,15 @@ export function createSupabaseMedia(
     },
   };
 }
+
+/**
+ * Imagens do link só para leitura: a mesma pasta privada, mas lida sem login (a RLS deixa ver só
+ * as imagens dos fluxos com link ligado). Não envia nada: o quadro do link não edita.
+ */
+export function createSharedMedia(bucket: FileBucket, now: () => number = Date.now): CanvasMedia {
+  const base = createSupabaseMedia(bucket, 'link', now);
+  return {
+    uploadImage: () => Promise.reject(new Error('O link é só para leitura.')),
+    resolveImage: base.resolveImage,
+  };
+}

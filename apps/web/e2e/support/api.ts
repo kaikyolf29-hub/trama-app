@@ -79,6 +79,8 @@ export class FakeApi {
     emailPreferences: { ...DEFAULT_EMAIL_PREFERENCES },
   };
   readonly calls: ApiCall[] = [];
+  /** Links só para leitura (`/projects/:id/share` e o público `/share/:token`). */
+  readonly shares = new Map<string, { token: string; createdAt: string }>();
   /** IA: o que a pessoa escolheu em Configurações e as chaves guardadas. */
   aiSettings: AiSettings | null = {
     provider: 'anthropic',
@@ -486,8 +488,46 @@ export class FakeApi {
       }
     }
 
+    // O link só para leitura é público (etapa 4.1).
+    const shared = /^\/share\/([^/]+)$/.exec(path);
+    if (shared && method === 'GET') {
+      const id = [...this.shares.entries()].find(([, share]) => share.token === shared[1])?.[0];
+      const project = id === undefined ? undefined : this.projects.get(id);
+      if (project?.kind !== 'flow') {
+        return this.error(route, 404, 'Este link não existe ou foi desligado.');
+      }
+      return this.json(route, 200, {
+        title: project.title,
+        content: project.content,
+        updatedAt: project.updatedAt,
+      });
+    }
+
     if (!request.headers()['authorization']?.startsWith('Bearer ')) {
       return this.error(route, 401, 'Entre na sua conta para continuar.');
+    }
+
+    const sharing = /^\/projects\/([^/]+)\/share$/.exec(path);
+    if (sharing) {
+      const id = sharing[1] ?? '';
+      const project = this.projects.get(id);
+      if (!project) return this.error(route, 404, 'Projeto não encontrado.');
+      if (method === 'GET') return this.json(route, 200, { share: this.shares.get(id) ?? null });
+      if (method === 'POST') {
+        if (project.kind !== 'flow') {
+          return this.error(route, 400, 'Só os fluxos têm link só para leitura.');
+        }
+        const share = this.shares.get(id) ?? {
+          token: (crypto.randomUUID() + crypto.randomUUID()).replace(/-/g, ''),
+          createdAt: this.now(),
+        };
+        this.shares.set(id, share);
+        return this.json(route, 200, { share });
+      }
+      if (method === 'DELETE') {
+        this.shares.delete(id);
+        return this.json(route, 200, { share: null });
+      }
     }
 
     if (path.startsWith('/ai/')) return this.handleAi(route, method, path, body);

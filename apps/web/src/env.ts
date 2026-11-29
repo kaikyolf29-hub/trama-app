@@ -6,12 +6,13 @@ import { createDriveApi } from './api/drive-api';
 import { createLessonsApi } from './api/lessons-api';
 import { createNotebooksApi } from './api/notebooks-api';
 import { createProjectsApi } from './api/projects-api';
+import { createShareApi, createSharedFlowsApi } from './api/share-api';
 import { createSupabaseAuthClient } from './auth/supabase-client';
 import type { AuthClient } from './auth/types';
 import { createUnconfiguredAuthClient } from './auth/unconfigured-client';
 import { appIdFromClientId, createPicker } from './drive/picker';
 import { defaultServices, type Services } from './services';
-import { createSupabaseMedia, filesBucket } from './storage/supabase-media';
+import { createSharedMedia, createSupabaseMedia, filesBucket } from './storage/supabase-media';
 import { createSupabase, type Supabase } from './supabase';
 
 export interface Backend {
@@ -53,6 +54,10 @@ export function createBackendFromEnv(): Backend {
       account: api ? createAccountApi(api) : null,
       ai: api ? createAiApi(api) : null,
       connectors: mcp ? createConnectorsApi(mcp) : null,
+      share: api ? createShareApi(api) : null,
+      sharedFlows: apiUrl ? createSharedFlowsApi({ baseUrl: apiUrl }) : null,
+      sharedMedia: createSharedMedia(bucket),
+      appUrl,
       pickDriveFile:
         googleApiKey && googleAppId
           ? createPicker({ apiKey: googleApiKey, appId: googleAppId })
