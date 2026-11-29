@@ -54,6 +54,16 @@ export interface ProjectStore {
     id: string,
     request: Omit<SaveProjectRequest, 'content'> & { content: unknown },
   ): Promise<SaveProjectResponse | null>;
+  /**
+   * Página de projeto: grava o conteúdo novo só se a revisão ainda for `baseRevision` (outra
+   * gravação no meio devolve `'conflict'`, e a rota relê e reaplica a operação). Diferente do
+   * `save`, nunca grava por cima: a tarefa que a IA acabou de anotar não some.
+   */
+  savePage(
+    id: string,
+    baseRevision: number,
+    content: unknown,
+  ): Promise<{ revision: number; updatedAt: string } | 'conflict' | null>;
   /** Guarda o id do `projeto.trama` no Drive (não conta como mudança no projeto). */
   setDriveFileId(id: string, driveFileId: string): Promise<void>;
   remove(id: string): Promise<boolean>;

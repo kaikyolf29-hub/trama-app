@@ -1,9 +1,12 @@
 import {
+  applyPageOperation,
   createEmptyFlow,
   createEmptyNotebook,
   createEmptyScript,
   createScene,
   flowContentSchema,
+  pageContentSchema,
+  pageProjectSchema,
   projectSummarySchema,
   projectVersionSchema,
   saveProjectResponseSchema,
@@ -331,6 +334,116 @@ describe('API de projetos', () => {
       body: JSON.stringify({ kind: 'flow', title: 'x'.repeat(6 * 1024 * 1024) }),
     });
     expect(response.status).toBe(413);
+  });
+});
+
+describe('página de projeto', () => {
+  const CLAUDE = { kind: 'ai', name: 'Claude Code' } as const;
+
+  async function createPage(call: ReturnType<typeof setup>['call']) {
+    const response = await call('/projects', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'page', title: 'Jogo de plataforma' }),
+    });
+    expect(response.status).toBe(201);
+    return pageProjectSchema.parse(await response.json());
+  }
+  const operate = (call: ReturnType<typeof setup>['call'], id: string, op: unknown) =>
+    call(`/projects/${id}/page`, { method: 'POST', body: JSON.stringify(op) });
+
+  it('cria a página vazia e o GET devolve o conteúdo completo', async () => {
+    const { call, json } = setup();
+    const page = await createPage(call);
+    expect(page.content).toMatchObject({ icon: 'folder', tasks: [], updates: [] });
+    const read = await json<unknown>(await call(`/projects/${page.id}`));
+    expect(pageProjectSchema.parse(read).content.tasks).toEqual([]);
+  });
+
+  it('cada operação sobe a revisão e devolve a página inteira', async () => {
+    const { call, json } = setup();
+    const page = await createPage(call);
+    const added = pageProjectSchema.parse(
+      await json(await operate(call, page.id, { op: 'add_tasks', texts: ['Fase 1', 'Menu'] })),
+    );
+    expect(added.revision).toBe(page.revision + 1);
+    expect(added.content.tasks.map((task) => task.text)).toEqual(['Fase 1', 'Menu']);
+    expect(added.content.tasks[0]?.by).toEqual({ kind: 'person', name: 'Você' });
+
+    const marked = pageProjectSchema.parse(
+      await json(
+        await operate(call, page.id, {
+          op: 'set_task',
+          taskId: added.content.tasks[0]?.id,
+          done: true,
+        }),
+      ),
+    );
+    expect(marked.content.tasks[0]?.done).toBe(true);
+
+    const updated = pageProjectSchema.parse(
+      await json(
+        await operate(call, page.id, { op: 'add_update', text: 'Fase 1 pronta.', author: CLAUDE }),
+      ),
+    );
+    expect(updated.content.updates[0]).toMatchObject({ author: CLAUDE, text: 'Fase 1 pronta.' });
+    // A mesma tarefa de novo não muda nada (nem a revisão).
+    const same = pageProjectSchema.parse(
+      await json(await operate(call, page.id, { op: 'add_tasks', texts: ['menu'] })),
+    );
+    expect(same.revision).toBe(updated.revision);
+  });
+
+  it('outra gravação no meio: relê, reaplica e as duas mudanças ficam', async () => {
+    const base = createMemoryStore();
+    let interrupted = false;
+    const store: ProjectStore = {
+      ...base,
+      async savePage(id, revision, content) {
+        if (!interrupted) {
+          interrupted = true;
+          // A IA anota uma atualização entre a leitura e a gravação da pessoa.
+          const other = await base.get(id);
+          if (!other) throw new Error('sem a página');
+          const page = applyPageOperation(
+            pageContentSchema.parse(other.content),
+            { op: 'add_update', text: 'Anotado pela IA no meio.', author: CLAUDE },
+            { now: '2026-11-29T12:00:00.000Z', author: CLAUDE },
+          );
+          await base.savePage(id, other.revision, page);
+        }
+        return base.savePage(id, revision, content);
+      },
+    };
+    const { call, json } = setup(store);
+    const page = await createPage(call);
+    const result = pageProjectSchema.parse(
+      await json(await operate(call, page.id, { op: 'add_tasks', texts: ['Fase 1'] })),
+    );
+    expect(result.content.tasks.map((task) => task.text)).toEqual(['Fase 1']);
+    expect(result.content.updates.map((update) => update.text)).toEqual([
+      'Anotado pela IA no meio.',
+    ]);
+    expect(result.revision).toBe(page.revision + 2);
+  });
+
+  it('recusa operação inválida, tarefa que sumiu, projeto que não é página e o PUT inteiro', async () => {
+    const { call, json } = setup();
+    const page = await createPage(call);
+    expect((await operate(call, page.id, { op: 'set_details' })).status).toBe(400);
+    const missing = await operate(call, page.id, { op: 'set_task', taskId: 'nada', done: true });
+    expect(missing.status).toBe(409);
+    expect(await json(missing)).toEqual({ error: 'Essa tarefa não está mais na página.' });
+    const flow = await json<{ id: string }>(
+      await call('/projects', { method: 'POST', body: JSON.stringify({ kind: 'flow' }) }),
+    );
+    expect((await operate(call, flow.id, { op: 'add_update', text: 'x' })).status).toBe(400);
+    const unknown = '00000000-0000-4000-8000-000000000999';
+    expect((await operate(call, unknown, { op: 'add_update', text: 'x' })).status).toBe(404);
+    const put = await call(`/projects/${page.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ content: {}, baseRevision: 1 }),
+    });
+    expect(put.status).toBe(400);
   });
 });
 

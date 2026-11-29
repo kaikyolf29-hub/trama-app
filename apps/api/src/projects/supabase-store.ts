@@ -215,6 +215,29 @@ export function createSupabaseStore(
       return { revision: row.revision, updatedAt: iso(row.updated_at), overwrote: row.overwrote };
     },
 
+    async savePage(id, baseRevision, content) {
+      // Gravação condicional: só passa se a revisão ainda for a lida. A RLS deixa a dona mudar.
+      const { data, error, status } = await supabase
+        .from('projects')
+        .update({ content, revision: baseRevision + 1, updated_at: new Date().toISOString() })
+        .eq('id', id)
+        .eq('revision', baseRevision)
+        .select('revision, updated_at')
+        .returns<{ revision: number; updated_at: string }[]>();
+      check(error, status);
+      const row = data?.[0];
+      if (row) return { revision: row.revision, updatedAt: iso(row.updated_at) };
+      // Nenhuma linha: ou a revisão mudou (conflito) ou o projeto não existe para esta pessoa.
+      const exists = await supabase
+        .from('projects')
+        .select('id')
+        .eq('id', id)
+        .returns<{ id: string }[]>()
+        .maybeSingle();
+      check(exists.error, exists.status);
+      return exists.data ? 'conflict' : null;
+    },
+
     async setDriveFileId(id, driveFileId) {
       // Não passa pelo save_project: guardar o id do arquivo não sobe a revisão nem a data.
       const { error, status } = await supabase
