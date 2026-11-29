@@ -60,16 +60,12 @@ crescer).
 
 ## 4. Conector MCP
 
-1. Cloudflare (mesma conta) → Storage e bancos de dados → KV: crie o namespace `trama-mcp-oauth`
-   e copie o id (32 letras e números; não é segredo).
-2. GitHub → repositório → Settings → Secrets and variables → Actions → aba **Variables**: crie
-   `MCP_KV_NAMESPACE_ID` com esse id.
-3. GitHub → Actions → "Deploy": rode de novo a última execução da `main` e confirme que o passo
-   "Publicar o conector MCP (produção)" rodou (e não foi pulado) e que tudo ficou verde.
-4. Cloudflare → Workers e Pages → apareceu o Worker `trama-mcp`. Nele, crie o segredo
-   `MCP_ENCRYPTION_KEY` (gere com `openssl rand -base64 32` e cole direto no campo, sem mostrar
-   nem salvar). É diferente da `TOKEN_ENCRYPTION_KEY`.
-5. Abra https://trama-mcp.trama-kaiky.workers.dev/health: tem de responder `{"ok":true,...}`.
+O Claude Code já criou o namespace KV e o deploy já publica o Worker `trama-mcp`.
+
+1. Cloudflare (mesma conta) → Workers e Pages → `trama-mcp` → Configurações → Variáveis e
+   segredos: crie o segredo `MCP_ENCRYPTION_KEY` (gere com `openssl rand -base64 32` e cole
+   direto no campo, sem mostrar nem salvar). É diferente da `TOKEN_ENCRYPTION_KEY`.
+2. Abra https://trama-mcp.trama-kaiky.workers.dev/health: tem de responder `{"ok":true,...}`.
 
 ## 5. Conferir
 

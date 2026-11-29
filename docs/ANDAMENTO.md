@@ -78,14 +78,14 @@ a tela de consentimento `/conectar`), com a API simulada dos testes de ponta a p
 Um pedido só, pronto para colar, em `docs/processo/pedido-codex.md`: chave de envio do Resend,
 chave secreta e modelos de e-mail do login no Supabase, segredos do Worker `trama-api`
 (`TOKEN_ENCRYPTION_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `SUPABASE_SECRET_KEY`) e `API_URL`, e o
-conector MCP (namespace KV, variável `MCP_KV_NAMESPACE_ID` no GitHub, deploy e
-`MCP_ENCRYPTION_KEY`). Até lá, os e-mails da API (boas-vindas, resumo e lembrete), a IA e o
+segredo `MCP_ENCRYPTION_KEY` do conector MCP. Até lá, os e-mails da API (boas-vindas, resumo e lembrete), a IA e o
 conector MCP ficam desligados em produção; o resto funciona.
 
 Conectores do Claude nesta conta: o do Supabase enxerga o projeto `trama` (o Claude Code aplica
-migrations e lê o Security Advisor sozinho). O da Cloudflare está ligado a outra conta (a do
-Worker `mirante`); se a pessoa dona conectar a conta dos Workers do Trama, o Claude Code passa a
-fazer sozinho o que é da Cloudflare (KV, segredos gerados na hora, variáveis).
+migrations e lê o Security Advisor sozinho). O da Cloudflare ("Cloudflare Developer Platform")
+está na conta dos Workers do Trama: ele cria KV, D1 e R2 e lista Workers, mas não grava segredos
+nem variáveis de Worker (isso fica no pedido ao Codex). O namespace KV do conector MCP
+(`trama-mcp-oauth`) foi criado por ele em 29 nov.
 
 ## Pontos para a revisão do Codex e melhorias anotadas
 

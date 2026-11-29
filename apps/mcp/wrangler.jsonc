@@ -18,10 +18,9 @@
     "APP_URL": "http://localhost:5173",
   },
   // Onde a biblioteca de OAuth guarda clientes, concessões e tokens (só hashes e dados cifrados).
-  // O id abaixo é de exemplo: crie o namespace (`wrangler kv namespace create trama-mcp-oauth`)
-  // e guarde o id na variável MCP_KV_NAMESPACE_ID do GitHub; o deploy o põe no lugar
-  // (docs/DEPLOY.md). Plano grátis: 1.000 gravações por dia.
-  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "00000000000000000000000000000000" }],
+  // O namespace `trama-mcp-oauth` da conta do Trama; o id não é segredo. Plano grátis: 1.000
+  // gravações por dia.
+  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "e2df6f218ccc472fa19f839f233ff92a" }],
   // A API do Trama, de Worker para Worker (grátis, sem passar pela internet). Sem esta ligação,
   // o MCP chama TRAMA_API_URL.
   "services": [{ "binding": "TRAMA_API", "service": "trama-api" }],
