@@ -26,9 +26,17 @@ const password = 'Fumaca-' + Date.now() + '!x';
   const failed = [];
   const results = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 200)));
+  const pageTimes = [];
   page.on('response', (r) => {
     if (r.url().includes('trama-api') && r.status() >= 400)
       failed.push(`${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`);
+  });
+  // Quanto cada mudança da página leva, do pedido ao fim da resposta.
+  page.on('requestfinished', (request) => {
+    if (request.method() === 'POST' && /\/projects\/[^/]+\/page$/.test(request.url())) {
+      const timing = request.timing();
+      if (timing.responseEnd > 0) pageTimes.push(Math.round(timing.responseEnd));
+    }
   });
   const step = async (name, fn) => {
     try {
@@ -262,8 +270,9 @@ const password = 'Fumaca-' + Date.now() + '!x';
     await page.getByRole('button', { name: 'Publicar' }).click();
     const timeline = page.getByRole('list', { name: 'Linha do tempo' });
     await timeline.getByText('Comecei o projeto.').waitFor({ timeout: 10000 });
-    // Recarregar mostra o que a API guardou (cada mudança é uma operação salva na hora).
-    await page.waitForTimeout(2000);
+    // Recarregar mostra o que a API guardou. Antes, espera a fila de mudanças terminar: o topo
+    // sai de "Salvando…" e volta a "Atualizada …".
+    await page.getByRole('status').filter({ hasText: /^Atualizada/ }).waitFor({ timeout: 20000 });
     await page.reload();
     await page.getByText('1 de 2 feitas').waitFor({ timeout: 15000 });
     await timeline.getByText('Comecei o projeto.').waitFor({ timeout: 10000 });
@@ -415,5 +424,6 @@ const password = 'Fumaca-' + Date.now() + '!x';
   console.log(results.join('\n'));
   console.log('erros do console:', JSON.stringify(errors.slice(0, 8)));
   console.log('respostas da API com erro:', JSON.stringify(failed.slice(0, 12)));
+  console.log('mudanças da página (ms):', JSON.stringify(pageTimes));
   await browser.close();
 })();
