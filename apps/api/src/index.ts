@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { aiRoutes } from './ai/routes';
@@ -96,9 +96,9 @@ export function createApp(storeFor?: StoreFactory, overrides: Partial<Deps> = {}
     maxSize: MAX_BODY,
     onError: (c) => c.json({ error: 'O quadro passou de 5 MB.' }, 413),
   });
-  app.use('/ai/*', (c, next) =>
-    new URL(c.req.url).pathname === '/ai/tidy' ? tidyLimit(c, next) : aiLimit(c, next),
-  );
+  const aiBody: MiddlewareHandler = (c, next) =>
+    new URL(c.req.url).pathname === '/ai/tidy' ? tidyLimit(c, next) : aiLimit(c, next);
+  app.use('/ai/*', aiBody);
 
   // Quase toda rota precisa do token de login (Supabase) da pessoa. A exceção é o retorno do
   // Google (`/drive/callback`), que chega do navegador sem ele (veja drive/routes.ts).
