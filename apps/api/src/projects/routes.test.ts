@@ -393,6 +393,24 @@ describe('página de projeto', () => {
     expect(same.revision).toBe(updated.revision);
   });
 
+  it('usa os ids que o site manda, e o mesmo pedido de novo não duplica nem sobe a revisão', async () => {
+    const { call, json } = setup();
+    const page = await createPage(call);
+    const add = { op: 'add_tasks', texts: ['Fase 1'], ids: ['5f0c2c55-tarefa'] };
+    const added = pageProjectSchema.parse(await json(await operate(call, page.id, add)));
+    expect(added.content.tasks.map((task) => task.id)).toEqual(['5f0c2c55-tarefa']);
+    // O site marca pelo mesmo id, sem ter visto a resposta da API.
+    const marked = await operate(call, page.id, {
+      op: 'set_task',
+      taskId: '5f0c2c55-tarefa',
+      done: true,
+    });
+    expect(marked.status).toBe(200);
+    const again = pageProjectSchema.parse(await json(await operate(call, page.id, add)));
+    expect(again.content.tasks).toHaveLength(1);
+    expect(again.revision).toBe(added.revision + 1);
+  });
+
   it('outra gravação no meio: relê, reaplica e as duas mudanças ficam', async () => {
     const base = createMemoryStore();
     let interrupted = false;

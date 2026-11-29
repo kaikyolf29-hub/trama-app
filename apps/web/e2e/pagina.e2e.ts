@@ -43,4 +43,30 @@ test.describe('página de projeto', () => {
     await expect(timeline.getByText('Claude Code')).toBeVisible();
     await expect(timeline.getByRole('heading', { name: 'Fase 1' })).toBeVisible();
   });
+
+  test('com a rede lenta, marcar a tarefa recém-criada vale e sobrevive a recarregar', async ({
+    page,
+    api,
+    signIn,
+  }) => {
+    await signIn();
+    const project = api.seedPage({ title: 'Jogo de plataforma' });
+    await page.goto(`/p/${project.id}`);
+    const newTask = page.getByRole('textbox', { name: 'Nova tarefa' });
+    await newTask.waitFor();
+    // Cada resposta da API demora, como em produção: a pessoa clica antes de ela voltar.
+    api.delay = 400;
+    await newTask.fill('Desenhar o personagem');
+    await newTask.press('Enter');
+    await newTask.fill('Fazer a primeira fase');
+    await newTask.press('Enter');
+    await page.getByRole('checkbox', { name: /Marcar "Desenhar o personagem"/ }).click();
+    await expect(page.getByText('1 de 2 feitas')).toBeVisible();
+    await expect.poll(() => api.pageOps.length, { timeout: 10000 }).toBe(3);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+
+    api.delay = 0;
+    await page.reload();
+    await expect(page.getByText('1 de 2 feitas')).toBeVisible();
+  });
 });

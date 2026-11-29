@@ -88,6 +88,33 @@ describe('página de projeto', () => {
     );
   });
 
+  it('marca a tarefa e apaga a atualização recém-criadas antes de a API responder', async () => {
+    const { projects } = renderPage();
+    // A API demora (como na rede de verdade): nada volta até soltar.
+    const release = projects.holdPage();
+
+    const field = await screen.findByRole('textbox', { name: 'Nova tarefa' });
+    fireEvent.change(field, { target: { value: 'Desenhar o personagem' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    fireEvent.click(
+      await tasks().findByRole('checkbox', { name: /Marcar "Desenhar o personagem"/ }),
+    );
+    const composer = screen.getByRole('textbox', { name: 'Escrever uma atualização' });
+    fireEvent.change(composer, { target: { value: 'Rascunho que vou apagar.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Publicar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Apagar atualização' }));
+
+    act(() => release());
+    await waitFor(() => expect(projects.pageOps).toHaveLength(4));
+    await waitFor(() =>
+      expect(projects.projects.get(ID)?.content).toMatchObject({
+        tasks: [expect.objectContaining({ text: 'Desenhar o personagem', done: true })],
+        updates: [],
+      }),
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('publica a atualização com "Você" e mostra o que a IA anotou ao voltar para a aba', async () => {
     const { projects } = renderPage();
     const composer = await screen.findByRole('textbox', { name: 'Escrever uma atualização' });
@@ -108,6 +135,25 @@ describe('página de projeto', () => {
     expect(within(timeline).getByRole('heading', { name: 'Fase 1' })).toBeDefined();
     expect(within(timeline).getByText('Falta colisão')).toBeDefined();
     expect(await tasks().findByText('Arrumar a colisão')).toBeDefined();
+  });
+
+  it('voltar para a aba com uma mudança indo: busca a página quando ela termina', async () => {
+    const { projects } = renderPage();
+    const composer = await screen.findByRole('textbox', { name: 'Escrever uma atualização' });
+    // A API grava a atualização da pessoa, mas a resposta demora.
+    const release = projects.holdPage('response');
+    fireEvent.change(composer, { target: { value: 'Comecei o projeto.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Publicar' }));
+    await waitFor(() => expect(projects.pageOps).toHaveLength(1));
+    // Nesse meio-tempo a IA anota, e a pessoa volta para a aba.
+    projects.external(ID, { op: 'add_update', text: 'Anotado pela IA no meio.' });
+    act(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    act(() => release());
+    const timeline = await screen.findByRole('list', { name: 'Linha do tempo' });
+    expect(await within(timeline).findByText('Anotado pela IA no meio.')).toBeDefined();
+    expect(within(timeline).getByText('Comecei o projeto.')).toBeDefined();
   });
 
   it('fala, transcreve e "Organizar em tópicos" arruma o texto antes de publicar', async () => {
