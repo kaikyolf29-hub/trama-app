@@ -395,6 +395,8 @@ Não apague: escreva uma linha nova dizendo o que substitui.
 ## 29 nov 2026 — Selo "Vídeo pronto" na Agenda
 
 - 2026-11-29 · **Novo tipo de evento `badge` ("Selo marcado"): marcar o selo de um cartão registra na Agenda, com o texto do selo como título ("Vídeo pronto") e o cartão e o fluxo no detalhe. A primeira linha na Agenda é o texto do selo; o estilo é o verde de "concluído".** Motivo: o plano pede que marcar o selo registre data e hora na Agenda, e "Fluxo concluído" diria outra coisa (o projeto inteiro).
+- 2026-11-29 · **O evento `badge` é gravado por um gatilho do banco (`private.log_badges_marked`, migration `selo_agenda`), comparando os cartões antes e depois de salvar: só o selo que passou a marcado vira evento, na hora do salvamento (não na `doneAt` do conteúdo, que vem do navegador), no máximo 20 por salvamento.** Motivo: como os outros eventos automáticos, não dá para forjar pelo app (a RLS só aceita evento automático de dentro de um gatilho), e colar um quadro inteiro com selos marcados não enche a Agenda.
+- 2026-11-29 · **O botão "Falar e organizar" da barra do quadro abre a tela de voz do projeto (`/p/<id>/falar`); o quadro recebe `onVoice` e `onOrganize` do app e só liga cada botão quando recebe o que fazer. O título do roteiro virou um campo que quebra a linha (uma linha só para quem digita: Enter não quebra e quebra colada vira espaço).** Motivo: tirar do "em breve" o que já existe, e um título longo não pode ser cortado.
 
 ## 29 nov 2026 — Buscar e Templates
 

@@ -12,7 +12,7 @@ import {
   type ScriptProject,
 } from '@trama/core';
 import { Button, cn } from '@trama/ui';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Autosaver, type SaveStatus } from '../../api/autosave';
 import type { ProjectsApi } from '../../api/projects-api';
 import { useAuth } from '../../auth/context';
@@ -284,12 +284,9 @@ export function ScriptScreen({ project, api }: { project: ScriptProject; api: Pr
         <div className="flex flex-col gap-10 px-4 pt-4 pb-24 sm:px-8 xl:flex-row xl:justify-center xl:gap-[72px] xl:px-12">
           <main className="flex min-w-0 flex-col gap-8 xl:w-[700px] xl:shrink-0">
             <h1 className="sr-only">Roteiro: {title.trim() || 'Sem título'}</h1>
-            <input
+            <TitleField
               value={title}
-              maxLength={200}
-              aria-label="Título do roteiro"
-              placeholder="Sem título"
-              onChange={(event) => commit({ title: event.target.value })}
+              onChange={(next) => commit({ title: next })}
               onBlur={() => {
                 // Título em branco volta para o último nome.
                 if (draft.current.title.trim() === '') commit({ title: lastTitle.current });
@@ -297,7 +294,7 @@ export function ScriptScreen({ project, api }: { project: ScriptProject; api: Pr
               }}
               className={cn(
                 fieldClass,
-                'w-full text-[32px] leading-tight font-bold sm:text-[40px]',
+                'w-full resize-none overflow-hidden text-[32px] leading-tight font-bold sm:text-[40px]',
               )}
             />
 
@@ -439,4 +436,44 @@ function describe(action: BoardAction, changed: number, before: ScriptContent): 
   return changed > 0
     ? `${plural(changed, 'cartão atualizado', 'cartões atualizados')} no quadro.`
     : 'Os cartões do quadro já estão iguais às cenas.';
+}
+
+/**
+ * O título do roteiro: uma linha só para quem digita (Enter não quebra, e quebra colada vira
+ * espaço), mas um título longo continua na linha de baixo em vez de ser cortado.
+ */
+function TitleField({
+  value,
+  onChange,
+  onBlur,
+  className,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  onBlur: () => void;
+  className: string;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const field = ref.current;
+    if (!field) return;
+    field.style.height = 'auto';
+    field.style.height = `${String(field.scrollHeight)}px`;
+  }, [value]);
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      value={value}
+      maxLength={200}
+      aria-label="Título do roteiro"
+      placeholder="Sem título"
+      onChange={(event) => onChange(event.target.value.replace(/\s*\n\s*/g, ' '))}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') event.preventDefault();
+      }}
+      onBlur={onBlur}
+      className={className}
+    />
+  );
 }
