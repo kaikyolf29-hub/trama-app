@@ -179,4 +179,44 @@ test.describe('projeto aberto no quadro (/p/<id>)', () => {
     await expect(page).toHaveURL('/');
     await expect(page.getByRole('link', { name: 'Minha aula' })).toBeVisible();
   });
+
+  test('soltar a nota numa moldura grava a moldura; tirar de lá grava solta', async ({
+    page,
+    api,
+    signIn,
+  }) => {
+    await signIn();
+    const withFrame = flowContentSchema.parse({
+      ...content,
+      frames: [
+        {
+          id: 'secao',
+          title: 'Seção',
+          position: { x: 0, y: 240 },
+          size: { width: 640, height: 320 },
+        },
+      ],
+    });
+    const project = api.seed({ title: 'Minha aula', revision: REVISION, content: withFrame });
+    await page.goto(`/p/${project.id}`);
+    await board.ready(page);
+    const frameOfNote = () =>
+      api.lastSave(project.id)?.content.blocks.find((block) => block.id === 'nota')?.frameId;
+
+    const note = board.node(page, 'nota');
+    const section = await board.node(page, 'secao').boundingBox();
+    if (!section) throw new Error('moldura fora da tela');
+    await board.drag(page, await board.center(note), {
+      x: section.x + section.width / 2,
+      y: section.y + section.height / 2,
+    });
+    await expect.poll(frameOfNote).toBe('secao');
+
+    await board.drag(page, await board.center(note), {
+      x: section.x + section.width / 2,
+      y: section.y - 160,
+    });
+    await expect.poll(() => api.lastSave(project.id)?.content.blocks.length).toBe(2);
+    await expect.poll(frameOfNote).toBeUndefined();
+  });
 });

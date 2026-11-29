@@ -51,6 +51,9 @@ export function DriveConnect({ className }: { className?: string }) {
   // cartão não piscar e sumir em quem não tem o Drive.
   if (!drive || value.state === 'loading') return null;
   if (value.state === 'ready' && !value.status.available) return null;
+  // Se nem deu para saber se o Drive existe aqui (API antiga, rota fora do ar), também não:
+  // um erro de algo que a pessoa não usa só confunde.
+  if (value.state === 'failed') return null;
 
   let title = 'Google Drive';
   let description: string;
@@ -58,65 +61,61 @@ export function DriveConnect({ className }: { className?: string }) {
   let actions: ReactNode = null;
   let alert: string | null = null;
 
-  if (value.state === 'failed') {
-    description = value.message;
+  const { status } = value;
+  if (!status.connected) {
+    title = 'Conectar ao Google Drive';
+    description =
+      'Cada projeto ganha uma cópia na pasta “Trama” do seu Drive. O Trama só vê o que ele mesmo cria ou o que você abrir por ele.';
+    actions = (
+      <Button loading={busy === 'connect'} onClick={() => void connect()}>
+        Conectar
+      </Button>
+    );
   } else {
-    const { status } = value;
-    if (!status.connected) {
-      title = 'Conectar ao Google Drive';
-      description =
-        'Cada projeto ganha uma cópia na pasta “Trama” do seu Drive. O Trama só vê o que ele mesmo cria ou o que você abrir por ele.';
-      actions = (
-        <Button loading={busy === 'connect'} onClick={() => void connect()}>
-          Conectar
-        </Button>
-      );
-    } else {
-      const broken = status.consecutiveFailures > 0;
-      title = broken ? 'Google Drive com problema' : 'Google Drive conectado';
-      dot = broken ? 'border border-text-strong' : 'bg-done';
-      description = 'Cada projeto é salvo na pasta “Trama” do seu Drive.';
-      if (status.email) description += ` Conta: ${status.email}.`;
-      if (broken && status.lastError) alert = status.lastError;
-      actions = (
-        <>
-          {broken && (
-            <Button loading={busy === 'connect'} onClick={() => void connect()}>
-              Conectar de novo
-            </Button>
-          )}
-          {status.folderUrl && (
-            <a
-              href={status.folderUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex h-9 items-center justify-center rounded-control border border-border px-3.5 text-[13px] font-semibold text-text transition-colors hover:bg-hover hover:text-text-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-selection"
+    const broken = status.consecutiveFailures > 0;
+    title = broken ? 'Google Drive com problema' : 'Google Drive conectado';
+    dot = broken ? 'border border-text-strong' : 'bg-done';
+    description = 'Cada projeto é salvo na pasta “Trama” do seu Drive.';
+    if (status.email) description += ` Conta: ${status.email}.`;
+    if (broken && status.lastError) alert = status.lastError;
+    actions = (
+      <>
+        {broken && (
+          <Button loading={busy === 'connect'} onClick={() => void connect()}>
+            Conectar de novo
+          </Button>
+        )}
+        {status.folderUrl && (
+          <a
+            href={status.folderUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-9 items-center justify-center rounded-control border border-border px-3.5 text-[13px] font-semibold text-text transition-colors hover:bg-hover hover:text-text-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-selection"
+          >
+            Abrir pasta no Drive
+          </a>
+        )}
+        <OpenFromDriveButton />
+        {confirming ? (
+          <>
+            <Button
+              variant="secondary"
+              loading={busy === 'disconnect'}
+              onClick={() => void disconnect()}
             >
-              Abrir pasta no Drive
-            </a>
-          )}
-          <OpenFromDriveButton />
-          {confirming ? (
-            <>
-              <Button
-                variant="secondary"
-                loading={busy === 'disconnect'}
-                onClick={() => void disconnect()}
-              >
-                Sim, desconectar
-              </Button>
-              <Button variant="ghost" onClick={() => setConfirming(false)}>
-                Cancelar
-              </Button>
-            </>
-          ) : (
-            <Button variant="ghost" onClick={() => setConfirming(true)}>
-              Desconectar
+              Sim, desconectar
             </Button>
-          )}
-        </>
-      );
-    }
+            <Button variant="ghost" onClick={() => setConfirming(false)}>
+              Cancelar
+            </Button>
+          </>
+        ) : (
+          <Button variant="ghost" onClick={() => setConfirming(true)}>
+            Desconectar
+          </Button>
+        )}
+      </>
+    );
   }
 
   return (

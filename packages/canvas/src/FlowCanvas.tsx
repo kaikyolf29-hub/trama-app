@@ -39,6 +39,7 @@ import {
   type Connection,
   type EdgeChangeset,
   type NodeChangeset,
+  type OnNodeDrag,
   type PositionChange,
 } from '@xyflow/react';
 import {
@@ -83,6 +84,7 @@ import {
 } from './media';
 import { ContextMenu, type MenuItem } from './context-menu';
 import { duplicateNodes, groupIntoFrame, History } from './edit';
+import { assignFrames, frameUnder } from './frames';
 import { edgeTypes, nodeTypes } from './node-types';
 import { alignmentGuides, type Guides, type Rect } from './guides';
 import { removeNodes } from './remove';
@@ -456,15 +458,20 @@ function Canvas({
     [commit, isValidConnection],
   );
 
-  /** Põe um bloco novo no quadro, selecionado (e em edição, se pedir). */
+  /**
+   * Põe um bloco novo no quadro, selecionado (e em edição, se pedir). Criado em cima de uma
+   * moldura, já entra nela.
+   */
   const addBlock = useCallback(
     (block: Block, edit: boolean) => {
+      const base = content.current;
+      const frame = frameUnder(block, base.frames);
+      const placed: Block = frame ? { ...block, frameId: frame.id } : block;
       setNodes((current) => [
         ...current.map((node) => (node.selected ? { ...node, selected: false } : node)),
-        { ...blockToNode(block), selected: true },
+        { ...blockToNode(placed, frame), selected: true },
       ]);
-      const base = content.current;
-      commit({ ...base, blocks: [...base.blocks, block] });
+      commit({ ...base, blocks: [...base.blocks, placed] });
       if (edit) setEditingId(block.id);
     },
     [commit],
@@ -619,11 +626,48 @@ function Canvas({
     setEdges((current) => changes.applyTo(current));
   }, []);
 
-  const onNodeDragStop = useCallback(() => {
-    dragging.current = null;
-    setGuides(NO_GUIDES);
-    commit(content.current);
-  }, [commit]);
+  /**
+   * Grava depois de mover ou mudar o tamanho. Antes, acerta a moldura dos blocos pela posição
+   * (`assignFrames`): sair da moldura solta o bloco, cair numa moldura põe o bloco nela. Se
+   * alguma mudou, refaz os nós (a posição de um bloco numa moldura é relativa a ela).
+   */
+  const settle = useCallback(
+    (ids?: Iterable<string>, resizedId?: string) => {
+      const nodesNow = reactFlow.getNodes();
+      const placed = fromReactFlow(content.current, nodesNow, resizedId ? [resizedId] : []);
+      const next = assignFrames(placed, ids);
+      if (next === placed) {
+        commit(placed, nodesNow);
+        return;
+      }
+      const chosen = new Set(nodesNow.filter((node) => node.selected).map((node) => node.id));
+      const rebuilt = toReactFlow(next).nodes.map((node) => ({
+        ...node,
+        selected: chosen.has(node.id),
+      }));
+      setNodes(rebuilt);
+      commit(next, rebuilt);
+    },
+    [commit, reactFlow],
+  );
+
+  const onNodeDragStop = useCallback<OnNodeDrag<CanvasNode>>(
+    (_event, _node, dragged) => {
+      dragging.current = null;
+      setGuides(NO_GUIDES);
+      settle(dragged.filter((node) => node.type === 'block').map((node) => node.id));
+    },
+    [settle],
+  );
+
+  /** Mudou o tamanho: um bloco só confere a moldura dele; uma moldura confere todos os blocos. */
+  const resized = useCallback(
+    (id: string) => {
+      const isFrame = content.current.frames.some((frame) => frame.id === id);
+      settle(isFrame ? undefined : [id], id);
+    },
+    [settle],
+  );
 
   // Delete ou Backspace: some com os nós (e os filhos de uma moldura) e com o que apontava para eles.
   const onDelete = useCallback(
@@ -773,6 +817,7 @@ function Canvas({
       stepCount: presentation.length,
       setStep: readOnly ? nothing : setStep,
       removeNode: readOnly ? nothing : removeNode,
+      resized: readOnly ? nothing : resized,
       resolveImage: media.resolveImage,
     };
   }, [
@@ -784,6 +829,7 @@ function Canvas({
     presentation,
     setStep,
     removeNode,
+    resized,
     media,
   ]);
 
