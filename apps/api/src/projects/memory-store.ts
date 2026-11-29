@@ -46,6 +46,7 @@ export function createMemoryStore(clock: () => Date = () => new Date()): Project
           .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)),
       ),
     get: (id) => Promise.resolve(projects.get(id) ?? null),
+    kindOf: (id) => Promise.resolve(projects.get(id)?.kind ?? null),
     create: ({ kind, title, content }) => {
       const at = now();
       const project: StoredProject = {

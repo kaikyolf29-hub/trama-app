@@ -5,6 +5,7 @@ import type {
   ProjectStatus,
   ProjectSummary,
   ProjectVersion,
+  ScriptContent,
   SaveProjectRequest,
   SaveProjectResponse,
   UpdateProjectRequest,
@@ -31,17 +32,20 @@ export interface StoredProject {
 export interface ProjectStore {
   list(): Promise<ProjectSummary[]>;
   get(id: string): Promise<StoredProject | null>;
-  /** Os cadernos de Estudos entram por `POST /notebooks`; o fluxo, por `POST /projects`. */
+  /** Fluxo e roteiro entram por `POST /projects`; os cadernos de Estudos, por `POST /notebooks`. */
   create(
     input:
       | { kind: 'flow'; title: string; content: FlowContent }
+      | { kind: 'script'; title: string; content: ScriptContent }
       | { kind: 'notebook'; title: string; content: NotebookContent },
   ): Promise<StoredProject>;
   /** Todos os projetos de um tipo, com o conteúdo (a lista de cadernos do Estudos). */
   listByKind(kind: ProjectKind): Promise<StoredProject[]>;
+  /** Só o tipo do projeto (o `PUT` precisa dele para validar o conteúdo sem ler o conteúdo). */
+  kindOf(id: string): Promise<ProjectKind | null>;
   /** Renomeia e/ou muda o status; o conteúdo e a revisão ficam como estão. */
   update(id: string, patch: UpdateProjectRequest): Promise<ProjectSummary | null>;
-  /** O conteúdo já foi validado pela rota para o tipo do projeto (fluxo ou caderno). */
+  /** O conteúdo já foi validado pela rota para o tipo do projeto (fluxo, roteiro ou caderno). */
   save(
     id: string,
     request: Omit<SaveProjectRequest, 'content'> & { content: unknown },
