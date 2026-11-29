@@ -6,6 +6,7 @@ import {
   aiOrganizeResponseSchema,
   aiSettingsResponseSchema,
   aiSettingsSchema,
+  aiTidyResponseSchema,
   type AiEstimateResponse,
   type AiKeySummary,
   type AiModel,
@@ -13,6 +14,8 @@ import {
   type AiOrganizeResponse,
   type AiProvider,
   type AiSettings,
+  type AiTidyResponse,
+  type FlowContent,
 } from '@trama/core';
 import { z } from 'zod';
 import { createCaller } from './http';
@@ -33,6 +36,8 @@ export interface AiApi {
   estimate(request: AiOrganizeRequest): Promise<AiEstimateResponse>;
   /** Organiza o texto no formato pedido (etapa 3.3). */
   organize(request: AiOrganizeRequest): Promise<AiOrganizeResponse>;
+  /** Arruma o quadro: a IA devolve grupos e sugestões; quem aplica é o site (`applyTidy`). */
+  tidy(flow: FlowContent): Promise<AiTidyResponse>;
 }
 
 interface Config {
@@ -65,5 +70,6 @@ export function createAiApi(config: Config): AiApi {
     },
     estimate: (request) => call('/ai/estimate', aiEstimateResponseSchema, json('POST', request)),
     organize: (request) => call('/ai/organize', aiOrganizeResponseSchema, json('POST', request)),
+    tidy: (flow) => call('/ai/tidy', aiTidyResponseSchema, json('POST', { flow })),
   };
 }

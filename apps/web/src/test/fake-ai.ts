@@ -6,6 +6,8 @@ import {
   type AiOrganizeResponse,
   type AiProvider,
   type AiSettings,
+  type AiTidyResponse,
+  type FlowContent,
 } from '@trama/core';
 import { vi } from 'vitest';
 import type { AiApi } from '../api/ai-api';
@@ -58,6 +60,18 @@ export function createFakeAi(
     estimateFailure: null as { message: string; code?: ApiError['code'] } | null,
     /** Se definido, `organize` só responde quando o teste chama isto (para ver o carregando). */
     hold: null as Promise<void> | null,
+    /** Quadros que foram para "arrumar". */
+    tidied: [] as FlowContent[],
+    /** A resposta de arrumar: por padrão, um grupo com os dois primeiros blocos e uma sugestão. */
+    tidyResponse: (flow: FlowContent): AiTidyResponse => ({
+      provider: 'anthropic',
+      model: 'claude-haiku-5-5',
+      usage: { inputTokens: 900, outputTokens: 120 },
+      output: {
+        groups: [{ title: 'Produção', blockIds: flow.blocks.slice(0, 2).map((block) => block.id) }],
+        nextSteps: ['Gravar a introdução'],
+      },
+    }),
   };
   const fail = () => {
     const next = state.failNext;
@@ -121,6 +135,14 @@ export function createFakeAi(
       const failure = state.organizeFailures.shift();
       if (failure) throw new ApiError(failure.message, failure.status ?? 422, failure.code);
       return state.responses[request.format];
+    }),
+    tidy: vi.fn((flow: FlowContent) => {
+      state.tidied.push(flow);
+      const failure = state.organizeFailures.shift();
+      if (failure) {
+        return Promise.reject(new ApiError(failure.message, failure.status ?? 422, failure.code));
+      }
+      return Promise.resolve(state.tidyResponse(flow));
     }),
   };
   return { api, state };

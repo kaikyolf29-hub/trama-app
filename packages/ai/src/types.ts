@@ -5,15 +5,20 @@ import type {
   AiOrganizeFormat,
   AiPromptOutput,
   AiScriptOutput,
+  AiTidyOutput,
   AiProvider as AiProviderId,
   AiUsage,
 } from '@trama/core';
+
+/** O que a IA faz: um dos formatos de organizar a fala, ou arrumar um quadro (`tidy`). */
+export type AiTask = AiOrganizeFormat | 'tidy';
 
 /** O que `organize` e `estimate` recebem: o texto já validado pelo core e a escolha da pessoa. */
 export interface OrganizeParams {
   model: string;
   effort: AiEffort;
-  format: AiOrganizeFormat;
+  format: AiTask;
+  /** A fala (formatos de organizar) ou o resumo do quadro (`tidy`, de `flowOutline`). */
   text: string;
 }
 
@@ -21,7 +26,8 @@ export interface OrganizeParams {
 export type OrganizeResult =
   | { format: 'flow' | 'plan'; output: AiFlowOutput; usage: AiUsage }
   | { format: 'script'; output: AiScriptOutput; usage: AiUsage }
-  | { format: 'prompt'; output: AiPromptOutput; usage: AiUsage };
+  | { format: 'prompt'; output: AiPromptOutput; usage: AiUsage }
+  | { format: 'tidy'; output: AiTidyOutput; usage: AiUsage };
 
 /** Estimativa antes de enviar. `costUsd` é `null` quando o preço do modelo não é conhecido. */
 export interface Estimate {

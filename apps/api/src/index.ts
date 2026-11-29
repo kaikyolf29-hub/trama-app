@@ -86,12 +86,17 @@ export function createApp(storeFor?: StoreFactory, overrides: Partial<Deps> = {}
   }
 
   // O texto a organizar tem até 20 mil caracteres (até 4 bytes cada, em UTF-8) e vai em JSON.
-  app.use(
-    '/ai/*',
-    bodyLimit({
-      maxSize: 128 * 1024,
-      onError: (c) => c.json({ error: 'Pedido grande demais.' }, 413),
-    }),
+  // Arrumar o quadro (`/ai/tidy`) leva o fluxo inteiro: o mesmo limite de um projeto.
+  const aiLimit = bodyLimit({
+    maxSize: 128 * 1024,
+    onError: (c) => c.json({ error: 'Pedido grande demais.' }, 413),
+  });
+  const tidyLimit = bodyLimit({
+    maxSize: MAX_BODY,
+    onError: (c) => c.json({ error: 'O quadro passou de 5 MB.' }, 413),
+  });
+  app.use('/ai/*', (c, next) =>
+    new URL(c.req.url).pathname === '/ai/tidy' ? tidyLimit(c, next) : aiLimit(c, next),
   );
 
   // Quase toda rota precisa do token de login (Supabase) da pessoa. A exceção é o retorno do

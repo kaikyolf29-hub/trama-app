@@ -1,6 +1,6 @@
 import { Navigate, useNavigate, useParams } from '@tanstack/react-router';
 import { FlowCanvas } from '@trama/canvas';
-import type { FlowProject, Project } from '@trama/core';
+import type { FlowContent, FlowProject, Project } from '@trama/core';
 import { cn, Spinner } from '@trama/ui';
 import { useEffect, useRef, useState } from 'react';
 import { Autosaver, type SaveStatus } from '../api/autosave';
@@ -11,6 +11,7 @@ import { useServices } from '../services';
 import { BoardTitle, PresentButton } from './BoardChrome';
 import { PageMessage as Message } from './PageMessage';
 import { SaveIndicator } from './SaveIndicator';
+import { TidyDialog } from './tidy/TidyDialog';
 import { ScriptScreen } from './script/ScriptScreen';
 
 type Loaded =
@@ -77,8 +78,14 @@ export function ProjectPage() {
 }
 
 function ProjectBoard({ project, api }: { project: FlowProject; api: ProjectsApi }) {
-  const { mediaFor, autosaveDelay, drive, driveCopyInterval } = useServices();
+  const { mediaFor, autosaveDelay, drive, driveCopyInterval, ai } = useServices();
   const navigate = useNavigate();
+  // O quadro de agora (para "Organizar com IA") e o que o quadro mostra ao abrir; aplicar a
+  // arrumação troca o segundo e remonta o quadro (`boardKey`).
+  const latest = useRef<FlowContent>(project.content);
+  const [boardFlow, setBoardFlow] = useState<FlowContent>(project.content);
+  const [boardKey, setBoardKey] = useState(0);
+  const [tidying, setTidying] = useState(false);
   const { user } = useAuth();
   const [status, setStatus] = useState<SaveStatus>({ kind: 'saved', at: project.updatedAt });
   const [driveStatus, setDriveStatus] = useState<DriveCopyStatus>({ kind: 'idle' });
@@ -169,16 +176,19 @@ function ProjectBoard({ project, api }: { project: FlowProject; api: ProjectsApi
   return (
     <div className="h-dvh w-full">
       <FlowCanvas
-        flow={project.content}
+        key={boardKey}
+        flow={boardFlow}
         media={media}
         title={project.title}
         onVoice={() =>
           void navigate({ to: '/p/$projectId/falar', params: { projectId: project.id } })
         }
         onFlowChange={(next) => {
+          latest.current = next;
           saver.current?.push(next);
           copier.current?.markDirty();
         }}
+        onOrganize={ai ? () => setTidying(true) : undefined}
         topLeft={
           <BoardTitle
             section="Fluxos"
@@ -193,6 +203,20 @@ function ProjectBoard({ project, api }: { project: FlowProject; api: ProjectsApi
         }
         topRight={({ present }) => <PresentButton onPresent={present} />}
       />
+      {tidying && (
+        <TidyDialog
+          flow={() => latest.current}
+          onClose={() => setTidying(false)}
+          onApply={(tidied) => {
+            latest.current = tidied;
+            saver.current?.push(tidied);
+            copier.current?.markDirty();
+            setBoardFlow(tidied);
+            setBoardKey((key) => key + 1);
+            setTidying(false);
+          }}
+        />
+      )}
     </div>
   );
 }

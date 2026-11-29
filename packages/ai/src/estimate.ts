@@ -1,5 +1,5 @@
-import type { AiEffort, AiOrganizeFormat, AiProvider } from '@trama/core';
-import type { Estimate } from './types';
+import type { AiEffort, AiProvider } from '@trama/core';
+import type { AiTask, Estimate } from './types';
 
 /**
  * Estimativa de custo antes de enviar. Os tokens de entrada vêm do provedor (contagem de
@@ -36,12 +36,18 @@ const THINKING_TOKENS: Record<AiEffort, number> = { fast: 300, balanced: 1500, t
  * mais o raciocínio do esforço escolhido. Limitado ao que o pedido aceita de saída.
  */
 export function expectedOutputTokens(
-  format: AiOrganizeFormat,
+  format: AiTask,
   inputTokens: number,
   effort: AiEffort,
   maxOutputTokens: number,
 ): number {
-  const body = format === 'prompt' ? inputTokens * 0.9 : inputTokens * 1.6;
+  // Arrumar devolve só grupos de ids e sugestões, bem menor que o resumo que entrou.
+  const body =
+    format === 'tidy'
+      ? inputTokens * 0.3
+      : format === 'prompt'
+        ? inputTokens * 0.9
+        : inputTokens * 1.6;
   const guess = Math.round(Math.max(400, body) + THINKING_TOKENS[effort]);
   return Math.min(guess, maxOutputTokens);
 }
@@ -50,7 +56,7 @@ export function expectedOutputTokens(
 export function buildEstimate(input: {
   provider: AiProvider;
   model: string;
-  format: AiOrganizeFormat;
+  format: AiTask;
   effort: AiEffort;
   inputTokens: number;
   maxOutputTokens: number;

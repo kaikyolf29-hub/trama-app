@@ -1,5 +1,6 @@
 import {
   aiOrganizeRequestSchema,
+  aiTidyRequestSchema,
   applyNotebookUpdate,
   applyProfileUpdate,
   createAnyProjectRequestSchema,
@@ -286,6 +287,24 @@ export class FakeApi {
       const parsed = aiOrganizeRequestSchema.safeParse(body);
       if (!parsed.success) return this.error(route, 400, 'Pedido inválido.');
       return this.json(route, 200, sampleEstimate);
+    }
+    if (path === '/ai/tidy' && method === 'POST') {
+      const parsed = aiTidyRequestSchema.safeParse(body);
+      if (!parsed.success) return this.error(route, 400, 'O quadro enviado não é válido.');
+      const failure = this.aiFailures.shift();
+      if (failure) {
+        return this.json(route, failure.status, { error: failure.message, code: failure.code });
+      }
+      const ids = parsed.data.flow.blocks.map((block) => block.id);
+      return this.json(route, 200, {
+        provider: 'anthropic',
+        model: 'claude-haiku-5-5',
+        usage: { inputTokens: 900, outputTokens: 120 },
+        output: {
+          groups: [{ title: 'Produção', blockIds: ids.slice(0, 2) }],
+          nextSteps: ['Gravar a introdução'],
+        },
+      });
     }
     if (path === '/ai/organize' && method === 'POST') {
       const parsed = aiOrganizeRequestSchema.safeParse(body);
