@@ -48,6 +48,17 @@ import {
   type Lesson,
 } from './notebook';
 import type { CreateLessonRequest } from './api-organization';
+import {
+  latestPageUpdates,
+  PAGE_LIMITS,
+  pageAboutSchema,
+  pageIconSchema,
+  pageProgress,
+  pageTaskTextSchema,
+  pageUpdateTextSchema,
+  splitPageTasks,
+  type PageContent,
+} from './page';
 import { projectKindSchema, projectTitleSchema } from './project';
 import {
   cardFromScene,
@@ -892,7 +903,9 @@ export const MCP_LIST_MAX_LIMIT = 200;
 export const listProjectsInputSchema = z.object({
   kind: projectKindSchema
     .optional()
-    .describe('"flow" (fluxo), "script" (roteiro) ou "notebook" (caderno).'),
+    .describe(
+      '"flow" (fluxo), "script" (roteiro), "notebook" (caderno) ou "page" (página de projeto).',
+    ),
   status: projectStatusSchema.optional(),
   search: z.string().trim().min(1).max(100).optional().describe('Parte do título.'),
   updatedFrom: dateKeySchema.optional().describe('Só o que mudou a partir deste dia (AAAA-MM-DD).'),
@@ -950,6 +963,101 @@ export function organizedToFlow(
   return {
     title: aiSuggestedTitle(response.output.title),
     content: aiOutputToFlow(response.output, options),
+  };
+}
+
+/* -------------------------------------------------------------------------------------------- */
+/* Páginas de projeto: criar_pagina, ler_pagina, adicionar_tarefas, marcar_tarefa,               */
+/* registrar_atualizacao                                                                         */
+/* -------------------------------------------------------------------------------------------- */
+
+const pageIdInput = z.uuid().describe('O id da página (de `listar_projetos` ou `criar_pagina`).');
+
+/** `criar_pagina`: a página de um projeto de verdade (um jogo, um curso, um app...). */
+export const createPageInputSchema = z.object({
+  title: projectTitleSchema.describe('O nome do projeto, ex.: "Jogo de plataforma".'),
+  about: pageAboutSchema.optional().describe('Uma ou duas frases sobre o projeto.'),
+  icon: pageIconSchema.optional().describe('Ícone da página.'),
+  tasks: z
+    .array(pageTaskTextSchema)
+    .max(PAGE_LIMITS.tasksPerCall)
+    .optional()
+    .describe('O que falta fazer, uma tarefa curta por item.'),
+  update: pageUpdateTextSchema
+    .optional()
+    .describe('Primeira atualização: o que já foi feito até agora.'),
+});
+export type CreatePageInput = z.infer<typeof createPageInputSchema>;
+
+/** `ler_pagina`. */
+export const readPageInputSchema = z.object({
+  id: pageIdInput,
+  updates: z
+    .number()
+    .int()
+    .min(0)
+    .max(50)
+    .default(10)
+    .describe('Quantas atualizações trazer, das mais novas.'),
+});
+export type ReadPageInput = z.infer<typeof readPageInputSchema>;
+
+/** `adicionar_tarefas`. */
+export const addTasksInputSchema = z.object({
+  id: pageIdInput,
+  tasks: z
+    .array(pageTaskTextSchema)
+    .min(1)
+    .max(PAGE_LIMITS.tasksPerCall)
+    .describe('O que falta fazer. Tarefa igual a uma que ainda falta não entra de novo.'),
+});
+export type AddTasksInput = z.infer<typeof addTasksInputSchema>;
+
+/** `marcar_tarefa`: pelo id (de `ler_pagina`) ou pelo texto da tarefa. */
+export const markTaskInputSchema = z
+  .object({
+    id: pageIdInput,
+    taskId: z.string().min(1).max(64).optional().describe('O id da tarefa, de `ler_pagina`.'),
+    text: pageTaskTextSchema.optional().describe('Ou o texto da tarefa, como está na página.'),
+    done: z.boolean().default(true).describe('false desmarca.'),
+  })
+  .refine((input) => input.taskId !== undefined || input.text !== undefined, {
+    message: 'Diga qual tarefa: `taskId` ou `text`.',
+  });
+export type MarkTaskInput = z.infer<typeof markTaskInputSchema>;
+
+/** `registrar_atualizacao`. */
+export const addUpdateInputSchema = z.object({
+  id: pageIdInput,
+  text: pageUpdateTextSchema.describe(
+    'O que mudou no projeto. Pode ter tópicos ("## Título") e itens ("- item").',
+  ),
+});
+export type AddUpdateInput = z.infer<typeof addUpdateInputSchema>;
+
+/** O que a IA lê de uma página: o progresso, o que falta, o que foi feito e as últimas notícias. */
+export const mcpPageSummarySchema = z.object({
+  about: z.string(),
+  progress: z.object({ done: z.number().int(), total: z.number().int() }),
+  pending: z.array(z.object({ id: z.string(), text: z.string() })),
+  done: z.array(z.object({ id: z.string(), text: z.string(), doneAt: z.string().nullable() })),
+  updates: z.array(z.object({ at: z.string(), author: z.string(), text: z.string() })),
+});
+export type McpPageSummary = z.infer<typeof mcpPageSummarySchema>;
+
+/** Resumo da página para a IA: o que falta inteiro; feitas e atualizações, as mais recentes. */
+export function summarizePage(page: PageContent, updates = 10): McpPageSummary {
+  const { pending, done } = splitPageTasks(page);
+  return {
+    about: page.about,
+    progress: pageProgress(page),
+    pending: pending.map((task) => ({ id: task.id, text: task.text })),
+    done: done.slice(0, 20).map((task) => ({ id: task.id, text: task.text, doneAt: task.doneAt })),
+    updates: latestPageUpdates(page, updates).map((update) => ({
+      at: update.at,
+      author: update.author.name,
+      text: update.text,
+    })),
   };
 }
 

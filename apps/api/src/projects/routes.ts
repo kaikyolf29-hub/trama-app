@@ -2,6 +2,7 @@ import {
   createAnyProjectRequestSchema,
   createEmptyFlow,
   createEmptyNotebook,
+  createEmptyPage,
   createEmptyScript,
   flowContentSchema,
   projectShareResponseSchema,
@@ -58,7 +59,13 @@ export function projectRoutes() {
               title: request.title,
               content: request.content ?? createEmptyNotebook(),
             }
-          : { kind: 'flow', title: request.title, content: request.content ?? createEmptyFlow() },
+          : request.kind === 'page'
+            ? { kind: 'page', title: request.title, content: request.content ?? createEmptyPage() }
+            : {
+                kind: 'flow',
+                title: request.title,
+                content: request.content ?? createEmptyFlow(),
+              },
     );
     return c.json(project, 201);
   });

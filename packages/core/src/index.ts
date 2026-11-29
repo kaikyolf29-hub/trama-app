@@ -13,6 +13,7 @@ export * from './flow';
 export * from './calendar';
 export * from './script';
 export * from './notebook';
+export * from './page';
 export * from './project';
 export * from './agenda';
 export * from './api';

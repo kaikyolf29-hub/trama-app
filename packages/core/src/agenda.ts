@@ -73,8 +73,12 @@ export function canDeleteEvent(event: Pick<AgendaEvent, 'source'>): boolean {
 export function eventLabel(event: Pick<AgendaEvent, 'type' | 'projectKind'>): string {
   if (event.type === 'created' || event.type === 'edited' || event.type === 'completed') {
     const kind = event.projectKind ? projectKindLabels[event.projectKind] : 'Projeto';
-    const verb = { created: 'criado', edited: 'editado', completed: 'concluído' }[event.type];
-    return `${kind} ${verb}`;
+    // "Página" é feminino: "Página criada".
+    const feminine = event.projectKind === 'page';
+    const verbs = feminine
+      ? { created: 'criada', edited: 'editada', completed: 'concluída' }
+      : { created: 'criado', edited: 'editado', completed: 'concluído' };
+    return `${kind} ${verbs[event.type]}`;
   }
   return eventTypeLabels[event.type];
 }
