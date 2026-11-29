@@ -4,7 +4,12 @@ import {
   createEmptyNotebook,
   createEmptyPage,
   createEmptyScript,
+  applyPageOperation,
   flowContentSchema,
+  pageContentSchema,
+  pageOperationRequestSchema,
+  PageOperationError,
+  pageProjectSchema,
   projectShareResponseSchema,
   saveProjectRequestSchema,
   saveScriptRequestSchema,
@@ -19,6 +24,10 @@ const idSchema = z.uuid();
 const versionIdSchema = z.coerce.number().int().positive();
 
 const NOT_FOUND = 'Projeto não encontrado.';
+/** Quantas vezes a página relê e reaplica a operação quando outra gravação chega antes. */
+const PAGE_ATTEMPTS = 5;
+/** Quem escreve pelo site, quando a operação não diz (a página é só da pessoa). */
+const PERSON = { kind: 'person', name: 'Você' } as const;
 
 type Variables = { store: ProjectStore };
 type Ctx = Context<{ Variables: Variables }>;
@@ -75,8 +84,13 @@ export function projectRoutes() {
     if (!id.success) return c.json({ error: NOT_FOUND }, 404);
     const project = await c.var.store.get(id.data);
     if (!project) return c.json({ error: NOT_FOUND }, 404);
-    if (project.kind === 'flow' || project.kind === 'script') {
-      const schema = project.kind === 'flow' ? flowContentSchema : scriptContentSchema;
+    if (project.kind === 'flow' || project.kind === 'script' || project.kind === 'page') {
+      const schema =
+        project.kind === 'flow'
+          ? flowContentSchema
+          : project.kind === 'script'
+            ? scriptContentSchema
+            : pageContentSchema;
       const content = schema.safeParse(project.content);
       // Nunca acontece pelo caminho normal (a API valida ao gravar); se acontecer, não piora.
       if (!content.success) {
@@ -95,6 +109,8 @@ export function projectRoutes() {
     const kind = await c.var.store.kindOf(id.data);
     if (!kind) return c.json({ error: NOT_FOUND }, 404);
     if (kind === 'notebook') return invalid(c, 'Os cadernos ainda não são salvos por aqui.');
+    // A página muda por operações pequenas (POST /projects/:id/page), nunca inteira.
+    if (kind === 'page') return invalid(c, 'A página é salva pelas mudanças dela, não inteira.');
     const parsed =
       kind === 'script'
         ? saveScriptRequestSchema.safeParse(await body(c))
@@ -107,6 +123,45 @@ export function projectRoutes() {
     }
     const saved = await c.var.store.save(id.data, parsed.data);
     return saved ? c.json(saved) : c.json({ error: NOT_FOUND }, 404);
+  });
+
+  /**
+   * Página de projeto: uma operação por vez (`pageOperationRequestSchema`), aplicada na revisão
+   * mais nova. Se outra gravação chega no meio (a IA anotando enquanto a pessoa marca), relê e
+   * reaplica, até `PAGE_ATTEMPTS` vezes. Responde com a página inteira, já validada.
+   */
+  routes.post('/:id/page', async (c) => {
+    const id = idSchema.safeParse(c.req.param('id'));
+    if (!id.success) return c.json({ error: NOT_FOUND }, 404);
+    const operation = pageOperationRequestSchema.safeParse(await body(c));
+    if (!operation.success) {
+      return invalid(c, operation.error.issues[0]?.message ?? 'Mudança inválida na página.');
+    }
+    for (let attempt = 0; attempt < PAGE_ATTEMPTS; attempt++) {
+      const stored = await c.var.store.get(id.data);
+      if (!stored) return c.json({ error: NOT_FOUND }, 404);
+      if (stored.kind !== 'page') return invalid(c, 'Este projeto não é uma página.');
+      const current = pageContentSchema.safeParse(stored.content);
+      if (!current.success) return c.json({ error: 'A página gravada não é válida.' }, 500);
+      let next;
+      try {
+        next = applyPageOperation(current.data, operation.data, {
+          now: new Date().toISOString(),
+          author: PERSON,
+        });
+      } catch (error) {
+        if (error instanceof PageOperationError) return c.json({ error: error.message }, 409);
+        throw error;
+      }
+      const reply = (revision: number, updatedAt: string, content: unknown) =>
+        c.json(pageProjectSchema.parse({ ...stored, revision, updatedAt, content }));
+      // Nada mudou (tarefa repetida, por exemplo): devolve a página como está.
+      if (next === current.data) return reply(stored.revision, stored.updatedAt, current.data);
+      const saved = await c.var.store.savePage(id.data, stored.revision, next);
+      if (saved === null) return c.json({ error: NOT_FOUND }, 404);
+      if (saved !== 'conflict') return reply(saved.revision, saved.updatedAt, next);
+    }
+    return c.json({ error: 'A página mudou muitas vezes ao mesmo tempo. Tente de novo.' }, 409);
   });
 
   routes.patch('/:id', async (c) => {

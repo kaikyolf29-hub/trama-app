@@ -116,6 +116,14 @@ export function createMemoryStore(clock: () => Date = () => new Date()): Project
       projects.set(id, saved);
       return Promise.resolve({ revision: saved.revision, updatedAt: saved.updatedAt, overwrote });
     },
+    savePage: (id, baseRevision, content) => {
+      const project = projects.get(id);
+      if (!project) return Promise.resolve(null);
+      if (project.revision !== baseRevision) return Promise.resolve('conflict' as const);
+      const saved = { ...project, content, revision: project.revision + 1, updatedAt: now() };
+      projects.set(id, saved);
+      return Promise.resolve({ revision: saved.revision, updatedAt: saved.updatedAt });
+    },
     setDriveFileId: (id, driveFileId) => {
       const project = projects.get(id);
       if (project) projects.set(id, { ...project, driveFileId });
