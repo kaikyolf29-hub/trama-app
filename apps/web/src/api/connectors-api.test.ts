@@ -35,7 +35,10 @@ describe('API do conector no site', () => {
     };
     const { client, fetcher } = api(Response.json(info));
     expect(await client.consentInfo('a.b+c')).toEqual(info);
-    expect(fetcher.mock.calls[0]?.[0]).toBe('https://mcp.exemplo/connect/info?ticket=a.b%2Bc');
+    const [url, init] = fetcher.mock.calls[0] ?? [];
+    expect(url).toBe('https://mcp.exemplo/connect/info');
+    expect(init?.method).toBe('POST');
+    expect(init?.body).toBe(JSON.stringify({ ticket: 'a.b+c' }));
   });
 
   it('permitir usa o token da sessão do conector, e não o do site, e manda o refresh no corpo', async () => {

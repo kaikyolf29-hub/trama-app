@@ -104,7 +104,14 @@ export function mcpToolRequiredScopes(tool: McpToolName): McpScope[] {
  */
 export const mcpConsentTicketSchema = z.string().min(1).max(4096);
 
-/** `GET /connect/info?ticket=...`: o que a tela mostra antes de a pessoa decidir. */
+/**
+ * `POST /connect/info`: o bilhete vai no corpo, nunca na URL (revisão do Codex, 29 nov 2026). Na
+ * URL, ele ficaria nos registros de requisição do Worker.
+ */
+export const mcpConsentInfoRequestSchema = z.object({ ticket: mcpConsentTicketSchema });
+export type McpConsentInfoRequest = z.infer<typeof mcpConsentInfoRequestSchema>;
+
+/** A resposta de `POST /connect/info`: o que a tela mostra antes de a pessoa decidir. */
 export const mcpConsentInfoSchema = z.object({
   /** Nome que o cliente deu a si mesmo (qualquer um pode escolher: a tela mostra o endereço também). */
   clientName: z.string().min(1).max(200),
