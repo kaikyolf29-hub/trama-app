@@ -1,4 +1,5 @@
 import {
+  aiOrganizeRequestSchema,
   applyNotebookUpdate,
   applyProfileUpdate,
   createAnyProjectRequestSchema,
@@ -18,6 +19,10 @@ import {
   updateProfileRequestSchema,
   updateProjectRequestSchema,
   type AgendaEvent,
+  type AiKeySummary,
+  type AiOrganizeRequest,
+  type AiOrganizeResponse,
+  type AiSettings,
   type FlowContent,
   type FlowProject,
   type Lesson,
@@ -31,6 +36,7 @@ import {
   type ScriptProject,
 } from '@trama/core';
 import type { Page, Route } from '@playwright/test';
+import { sampleEstimate, sampleResponses } from '../../src/test/ai-samples';
 
 /** Endereço da API que o site usa no `vite build` (VITE_API_URL do apps/web/.env). */
 export const API_URL = 'http://localhost:8787';
@@ -73,8 +79,27 @@ export class FakeApi {
     emailPreferences: { ...DEFAULT_EMAIL_PREFERENCES },
   };
   readonly calls: ApiCall[] = [];
+  /** IA: o que a pessoa escolheu em Configurações e as chaves guardadas. */
+  aiSettings: AiSettings | null = {
+    provider: 'anthropic',
+    model: 'claude-haiku-5-5',
+    effort: 'balanced',
+  };
+  aiKeys: AiKeySummary[] = [
+    { provider: 'anthropic', last4: '1234', savedAt: '2026-11-27T12:00:00.000Z' },
+  ];
+  /** A resposta de organizar por formato (a rede de verdade nunca é chamada). */
+  aiResponses: Record<AiOrganizeRequest['format'], AiOrganizeResponse> = { ...sampleResponses };
+  /** Erros das próximas chamadas de organizar, um por chamada. */
+  aiFailures: { status: number; message: string; code: string }[] = [];
   /** Cada PUT aceito, com o projeto e o pedido, na ordem (fluxos e roteiros). */
   readonly saves: { id: string; request: SaveProjectRequest | SaveScriptRequest }[] = [];
+  /** Os roteiros da "conta" (criados por POST /projects com `kind: 'script'` ou por `seedScript`). */
+  get scripts(): ScriptProject[] {
+    return [...this.projects.values()].filter(
+      (project): project is ScriptProject => project.kind === 'script',
+    );
+  }
   private tick = 0;
   private failures = new Map<string, number>();
 
@@ -249,6 +274,29 @@ export class FakeApi {
 
   private error(route: Route, status: number, message: string) {
     return this.json(route, status, { error: message });
+  }
+
+  private handleAi(route: Route, method: string, path: string, body: unknown) {
+    if (path === '/ai/settings' && method === 'GET') {
+      return this.json(route, 200, { settings: this.aiSettings });
+    }
+    if (path === '/ai/keys' && method === 'GET')
+      return this.json(route, 200, { keys: this.aiKeys });
+    if (path === '/ai/estimate' && method === 'POST') {
+      const parsed = aiOrganizeRequestSchema.safeParse(body);
+      if (!parsed.success) return this.error(route, 400, 'Pedido inválido.');
+      return this.json(route, 200, sampleEstimate);
+    }
+    if (path === '/ai/organize' && method === 'POST') {
+      const parsed = aiOrganizeRequestSchema.safeParse(body);
+      if (!parsed.success) return this.error(route, 400, 'Pedido inválido.');
+      const failure = this.aiFailures.shift();
+      if (failure) {
+        return this.json(route, failure.status, { error: failure.message, code: failure.code });
+      }
+      return this.json(route, 200, this.aiResponses[parsed.data.format]);
+    }
+    return this.error(route, 404, 'Rota não encontrada.');
   }
 
   private handleEvents(route: Route, method: string, url: URL, path: string, body: unknown) {
@@ -441,6 +489,8 @@ export class FakeApi {
     if (!request.headers()['authorization']?.startsWith('Bearer ')) {
       return this.error(route, 401, 'Entre na sua conta para continuar.');
     }
+
+    if (path.startsWith('/ai/')) return this.handleAi(route, method, path, body);
 
     if (path === '/events' || path.startsWith('/events/')) {
       return this.handleEvents(route, method, url, path, body);

@@ -7,6 +7,7 @@ import {
   type Project,
   type SaveProjectRequest,
   type SaveScriptRequest,
+  type ScriptProject,
   type UpdateProjectRequest,
 } from '@trama/core';
 import { vi } from 'vitest';
@@ -137,6 +138,12 @@ export function createFakeProjects(initial: Project[] = []) {
 
   return {
     api,
+    /** Os roteiros guardados (criados por `create` com `kind: 'script'` ou vindos de `initial`). */
+    get scripts(): ScriptProject[] {
+      return [...projects.values()].filter(
+        (project): project is ScriptProject => project.kind === 'script',
+      );
+    },
     update,
     remove,
     projects,

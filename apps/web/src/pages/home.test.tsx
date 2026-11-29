@@ -178,6 +178,17 @@ describe('Início: recentes', () => {
     ).toHaveProperty('value', 'done');
   });
 
+  it('roteiro criado pela IA aparece na lista com o tipo e abre pelo nome', async () => {
+    const script = { ...project(2, { title: 'O gato sem memória' }), kind: 'script' };
+    renderHome([project(1, { title: 'Aula de edição' }, 5), script as unknown as FlowProject]);
+    await screen.findByText('O gato sem memória');
+    const row = rowOf('O gato sem memória');
+    expect(within(row).getByText('Roteiro')).toBeDefined();
+    expect(within(row).getByRole('link', { name: 'O gato sem memória' }).getAttribute('href')).toBe(
+      `/p/${script.id}`,
+    );
+  });
+
   it('abre o projeto pelo nome', async () => {
     const { history } = renderHome([project(1, { title: 'Aula de edição' })]);
     fireEvent.click(await screen.findByRole('link', { name: 'Aula de edição' }));
