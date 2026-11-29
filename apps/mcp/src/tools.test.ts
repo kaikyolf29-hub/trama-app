@@ -38,7 +38,7 @@ async function setup(
 type Out = Record<string, any>;
 
 describe('o servidor MCP do Trama', () => {
-  it('anuncia as nove ferramentas do plano, sem nenhuma que apague', async () => {
+  it('anuncia as quatorze ferramentas (as nove do plano e as cinco da página), sem nenhuma que apague', async () => {
     const { client } = await setup();
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([...mcpToolNames].sort());
@@ -48,7 +48,101 @@ describe('o servidor MCP do Trama', () => {
       expect(tool.annotations?.destructiveHint).toBe(false);
     }
     const read = tools.filter((tool) => tool.annotations?.readOnlyHint).map((tool) => tool.name);
-    expect(read.sort()).toEqual(['buscar_agenda', 'ler_fluxo', 'listar_projetos']);
+    expect(read.sort()).toEqual(['buscar_agenda', 'ler_fluxo', 'ler_pagina', 'listar_projetos']);
+  });
+});
+
+describe('páginas de projeto', () => {
+  it('cria a página com o que falta e a primeira atualização, com o nome da IA', async () => {
+    const { call, trama } = await setup();
+    const result = await call('criar_pagina', {
+      title: 'Jogo de plataforma',
+      about: 'Um jogo 2D de pulo.',
+      icon: 'gamepad',
+      tasks: ['Desenhar o personagem', 'Fazer a primeira fase'],
+      update: '## Começo\n- Motor escolhido',
+    });
+    expect(isError(result)).toBe(false);
+    const out = structuredOf(result) as Out;
+    expect(out.project).toMatchObject({ kind: 'page', title: 'Jogo de plataforma' });
+    expect(out.project.url).toBe(`${APP}/p/${String(out.project.id)}`);
+    expect(out.page.pending.map((task: Out) => task.text)).toEqual([
+      'Desenhar o personagem',
+      'Fazer a primeira fase',
+    ]);
+    expect(out.page.updates).toEqual([
+      { at: NOW.toISOString(), author: 'Claude', text: '## Começo\n- Motor escolhido' },
+    ]);
+    // Só a criação vai para a Agenda; tarefas e atualizações ficam no histórico da página.
+    expect(trama.events.filter((event) => event.source === 'manual')).toHaveLength(1);
+  });
+
+  it('lê, adiciona sem repetir, marca pelo texto e registra a atualização', async () => {
+    const { call } = await setup();
+    const created = structuredOf(
+      await call('criar_pagina', { title: 'App de receitas', tasks: ['Tela de login'] }),
+    ) as Out;
+    const id = String(created.project.id);
+
+    const added = structuredOf(
+      await call('adicionar_tarefas', { id, tasks: ['tela de LOGIN', 'Lista de receitas'] }),
+    ) as Out;
+    expect(added.page.pending.map((task: Out) => task.text)).toEqual([
+      'Tela de login',
+      'Lista de receitas',
+    ]);
+
+    const marked = structuredOf(await call('marcar_tarefa', { id, text: 'tela de login' })) as Out;
+    expect(marked.page.progress).toEqual({ done: 1, total: 2 });
+    expect(marked.page.done[0]).toMatchObject({ text: 'Tela de login' });
+
+    const unknown = await call('marcar_tarefa', { id, text: 'Pagamentos' });
+    expect(isError(unknown)).toBe(true);
+    expect(textOf(unknown)).toMatch(/Não achei a tarefa "Pagamentos"/);
+
+    await call('registrar_atualizacao', { id, text: 'Login pronto; falta a lista.' });
+    const read = structuredOf(await call('ler_pagina', { id, updates: 5 })) as Out;
+    expect(read.page.updates[0]).toMatchObject({
+      author: 'Claude',
+      text: 'Login pronto; falta a lista.',
+    });
+    expect(read.page.pending.map((task: Out) => task.text)).toEqual(['Lista de receitas']);
+  });
+
+  it('ler_pagina num fluxo explica que não é uma página', async () => {
+    const { call } = await setup();
+    const flow = structuredOf(
+      await call('criar_fluxo', {
+        title: 'Vídeo',
+        blocks: [{ type: 'sticky', text: 'Ideia' }],
+      }),
+    ) as Out;
+    const result = await call('ler_pagina', { id: flow.project.id });
+    expect(isError(result)).toBe(true);
+    expect(textOf(result)).toMatch(/não uma página de projeto/);
+  });
+
+  it('com só leitura, lê a página mas não escreve nela', async () => {
+    const writer = await setup();
+    const created = structuredOf(
+      await writer.call('criar_pagina', { title: 'Curso', tasks: ['Aula 1'] }),
+    ) as Out;
+    const id = String(created.project.id);
+    const reader = createTramaServer({
+      api: writer.trama.api(),
+      scopes: [MCP_SCOPE_READ],
+      clientName: 'Leitor',
+      appUrl: APP,
+      now: () => NOW,
+    });
+    const client = await connectInMemory(reader);
+    const read = await client.callTool({ name: 'ler_pagina', arguments: { id } });
+    expect(isError(read)).toBe(false);
+    const write = await client.callTool({
+      name: 'registrar_atualizacao',
+      arguments: { id, text: 'Não deveria entrar' },
+    });
+    expect(isError(write)).toBe(true);
   });
 });
 

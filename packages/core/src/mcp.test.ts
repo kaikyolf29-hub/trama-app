@@ -48,10 +48,19 @@ describe('permissões', () => {
     expect(hasMcpScopes([MCP_SCOPE_WRITE], ['trama:read'])).toBe(false);
   });
 
-  it('as nove ferramentas do plano têm permissão, como no plano', () => {
-    expect(mcpToolNames).toHaveLength(9);
+  it('as nove ferramentas do plano e as cinco da página têm permissão', () => {
+    expect(mcpToolNames).toHaveLength(14);
     const reads = mcpToolNames.filter((name) => mcpToolScopes[name] === MCP_SCOPE_READ);
-    expect([...reads].sort()).toEqual(['buscar_agenda', 'ler_fluxo', 'listar_projetos']);
+    expect([...reads].sort()).toEqual([
+      'buscar_agenda',
+      'ler_fluxo',
+      'ler_pagina',
+      'listar_projetos',
+    ]);
+    expect(mcpToolRequiredScopes('registrar_atualizacao')).toEqual([
+      MCP_SCOPE_READ,
+      MCP_SCOPE_WRITE,
+    ]);
     expect(mcpToolRequiredScopes('criar_fluxo')).toEqual([MCP_SCOPE_READ, MCP_SCOPE_WRITE]);
     expect(mcpToolRequiredScopes('ler_fluxo')).toEqual([MCP_SCOPE_READ]);
   });
