@@ -75,6 +75,8 @@ export function createFakeProjects(initial: Project[] = []) {
     create: vi.fn((request: CreateAnyProjectRequest) => {
       const error = failure('create');
       if (error) return Promise.reject(error);
+      // O site cria cadernos pelo POST /notebooks; aqui, só fluxo e roteiro.
+      if (request.kind === 'notebook') return Promise.reject(new ApiError('Pedido inválido.', 400));
       const at = now();
       const base = {
         id: crypto.randomUUID(),

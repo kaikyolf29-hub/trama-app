@@ -1,6 +1,7 @@
 import {
   createAnyProjectRequestSchema,
   createEmptyFlow,
+  createEmptyNotebook,
   createEmptyScript,
   flowContentSchema,
   saveProjectRequestSchema,
@@ -45,11 +46,18 @@ export function projectRoutes() {
   routes.post('/', async (c) => {
     const parsed = createAnyProjectRequestSchema.safeParse(await body(c));
     if (!parsed.success) return invalid(c, 'Dados do projeto inválidos.');
+    // Fluxo e roteiro (o site) e, pelo conector MCP, também caderno.
     const request = parsed.data;
     const project = await c.var.store.create(
       request.kind === 'script'
         ? { kind: 'script', title: request.title, content: request.content ?? createEmptyScript() }
-        : { kind: 'flow', title: request.title, content: request.content ?? createEmptyFlow() },
+        : request.kind === 'notebook'
+          ? {
+              kind: 'notebook',
+              title: request.title,
+              content: request.content ?? createEmptyNotebook(),
+            }
+          : { kind: 'flow', title: request.title, content: request.content ?? createEmptyFlow() },
     );
     return c.json(project, 201);
   });

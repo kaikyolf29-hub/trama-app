@@ -22,6 +22,8 @@ import {
 export interface AiFlowOptions {
   /** Gera o id de cada bloco, moldura, seta e etapa. Os testes trocam por um contador. */
   newId?: () => string;
+  /** Se passado, recebe o id de cada bloco e grupo da saída, pelo nome (`ref`) que ela deu. */
+  refIds?: Map<string, string>;
 }
 
 const MAX_HEIGHT = 480;
@@ -275,6 +277,8 @@ export function aiOutputToFlow(output: AiFlowOutput, options: AiFlowOptions = {}
       ...(label ? { label: clipText(label, 200) } : {}),
     });
   }
+
+  if (options.refIds) for (const [ref, id] of nodeIds) options.refIds.set(ref, id);
 
   return flowContentSchema.parse({
     schemaVersion: FLOW_SCHEMA_VERSION,

@@ -1,5 +1,6 @@
 import {
   createEmptyFlow,
+  createEmptyNotebook,
   createEmptyScript,
   createScene,
   flowContentSchema,
@@ -97,9 +98,22 @@ describe('API de projetos', () => {
     expect(store.projects.get(id)?.revision).toBe(1);
     expect((await call('/projects', { method: 'POST', body: '{não é json' })).status).toBe(400);
     expect(
-      (await call('/projects', { method: 'POST', body: JSON.stringify({ kind: 'notebook' }) }))
+      (await call('/projects', { method: 'POST', body: JSON.stringify({ kind: 'planilha' }) }))
         .status,
     ).toBe(400);
+  });
+
+  it('cria um caderno vazio pelo POST /projects (o conector MCP usa)', async () => {
+    const { call, json } = setup();
+    const created = await call('/projects', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'notebook', title: 'Inglês' }),
+    });
+    expect(created.status).toBe(201);
+    expect(await json<{ kind: string; content: unknown }>(created)).toMatchObject({
+      kind: 'notebook',
+      content: createEmptyNotebook(),
+    });
   });
 
   it('cria, abre, salva e valida um roteiro', async () => {

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { flowContentSchema } from './flow';
+import { notebookContentSchema } from './notebook';
 import { projectKindSchema, projectTitleSchema } from './project';
 import { scriptContentSchema } from './script';
 import { dateTimeSchema, projectStatusSchema } from './status';
@@ -21,7 +22,7 @@ export const projectSummarySchema = z.object({
   updatedAt: dateTimeSchema,
 });
 
-/** Criar projeto. Por enquanto só fluxo; roteiros e cadernos chegam na V1. */
+/** Criar fluxo (o que o site faz). Roteiros e cadernos: `createAnyProjectRequestSchema`. */
 export const createProjectRequestSchema = z.object({
   kind: z.literal('flow'),
   title: projectTitleSchema.default('Sem título'),
@@ -37,12 +38,23 @@ export const createScriptProjectRequestSchema = z.object({
 });
 
 /**
- * Criar fluxo ou roteiro (`POST /projects`). O caderno de Estudos chega na etapa 2.4.
+ * Criar um caderno pelo `POST /projects` (o conector MCP usa). O site cria pelo `POST /notebooks`,
+ * com `createNotebookRequestSchema`; os dois gravam o mesmo projeto. Sem conteúdo, nasce vazio.
+ */
+export const createNotebookProjectRequestSchema = z.object({
+  kind: z.literal('notebook'),
+  title: projectTitleSchema.default('Sem título'),
+  content: notebookContentSchema.optional(),
+});
+
+/**
+ * Criar fluxo, roteiro ou caderno (`POST /projects`), escolhido por `kind`.
  * `createProjectRequestSchema` continua sendo só o de fluxo.
  */
 export const createAnyProjectRequestSchema = z.discriminatedUnion('kind', [
   createProjectRequestSchema,
   createScriptProjectRequestSchema,
+  createNotebookProjectRequestSchema,
 ]);
 
 /**
@@ -109,6 +121,7 @@ export const apiErrorSchema = z.object({ error: z.string().min(1) });
 export type ProjectSummary = z.infer<typeof projectSummarySchema>;
 export type CreateProjectRequest = z.input<typeof createProjectRequestSchema>;
 export type CreateScriptProjectRequest = z.input<typeof createScriptProjectRequestSchema>;
+export type CreateNotebookProjectRequest = z.input<typeof createNotebookProjectRequestSchema>;
 export type CreateAnyProjectRequest = z.input<typeof createAnyProjectRequestSchema>;
 export type SaveScriptRequest = z.infer<typeof saveScriptRequestSchema>;
 export type UpdateProjectRequest = z.infer<typeof updateProjectRequestSchema>;

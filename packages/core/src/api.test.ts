@@ -48,10 +48,14 @@ describe('contrato da API de projetos', () => {
     expect(request.content?.scenes[0]?.title).toBe('Gancho');
   });
 
-  it('criar fluxo ou roteiro: o tipo escolhe o conteúdo; caderno ainda não', () => {
+  it('criar qualquer tipo: o tipo escolhe o conteúdo', () => {
     expect(createAnyProjectRequestSchema.safeParse({ kind: 'flow' }).success).toBe(true);
     expect(createAnyProjectRequestSchema.safeParse({ kind: 'script' }).success).toBe(true);
-    expect(createAnyProjectRequestSchema.safeParse({ kind: 'notebook' }).success).toBe(false);
+    expect(createAnyProjectRequestSchema.safeParse({ kind: 'notebook' }).success).toBe(true);
+    expect(
+      createAnyProjectRequestSchema.safeParse({ kind: 'notebook', content: { color: '#fff' } })
+        .success,
+    ).toBe(false);
     // O conteúdo de um roteiro não passa como conteúdo de fluxo, e vice-versa.
     expect(
       createAnyProjectRequestSchema.safeParse({
@@ -72,6 +76,25 @@ describe('contrato da API de projetos', () => {
       saveScriptRequestSchema.safeParse({
         content: { scenes: [{ id: 'a' }, { id: 'a' }] },
         baseRevision: 1,
+      }).success,
+    ).toBe(false);
+  });
+
+  it('o conector MCP cria os três tipos; sem conteúdo, roteiro e caderno nascem vazios', () => {
+    expect(createAnyProjectRequestSchema.parse({ kind: 'flow' }).title).toBe('Sem título');
+    const script = createAnyProjectRequestSchema.parse({
+      kind: 'script',
+      title: 'Roteiro',
+      content: { scenes: [{ id: 's1', title: 'Gancho' }] },
+    });
+    expect(script.kind === 'script' && script.content?.scenes[0]?.title).toBe('Gancho');
+    const notebook = createAnyProjectRequestSchema.parse({ kind: 'notebook', title: 'Inglês' });
+    expect(notebook.kind === 'notebook' && notebook.content).toBeUndefined();
+    expect(createAnyProjectRequestSchema.safeParse({ kind: 'planilha' }).success).toBe(false);
+    expect(
+      createAnyProjectRequestSchema.safeParse({
+        kind: 'script',
+        content: { scenes: [{ id: 'a' }, { id: 'a' }] },
       }).success,
     ).toBe(false);
   });

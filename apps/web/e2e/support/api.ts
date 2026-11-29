@@ -525,7 +525,10 @@ export class FakeApi {
       }
       if (method === 'POST') {
         const parsed = createAnyProjectRequestSchema.safeParse(body);
-        if (!parsed.success) return this.error(route, 400, 'Pedido inválido.');
+        // O site cria cadernos pelo POST /notebooks; aqui, só fluxo e roteiro.
+        if (!parsed.success || parsed.data.kind === 'notebook') {
+          return this.error(route, 400, 'Pedido inválido.');
+        }
         const request = parsed.data;
         const project =
           request.kind === 'script'
