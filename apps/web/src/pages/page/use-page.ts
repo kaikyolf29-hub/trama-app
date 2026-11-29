@@ -58,6 +58,8 @@ export function usePage(
   const latest = useRef(initial);
   const sending = useRef(false);
   const queueRef = useRef<PageOperationInput[]>([]);
+  /** Pediram para buscar a página enquanto uma mudança ia: busca quando a fila esvaziar. */
+  const wanted = useRef(false);
 
   /** Guarda a página que veio da API, se for mais nova que a que temos. */
   const accept = useCallback((project: PageProject) => {
@@ -65,6 +67,16 @@ export function usePage(
     latest.current = project;
     setServer(project);
   }, []);
+
+  /** Busca a página na API; sem rede, fica a última que deu certo. */
+  const fetchLatest = useCallback(async () => {
+    try {
+      const fresh = await api.get(latest.current.id);
+      if (fresh.kind === 'page') accept(fresh);
+    } catch {
+      // Falhou a busca: tenta de novo na próxima vez.
+    }
+  }, [accept, api]);
 
   const pump = useCallback(async () => {
     if (sending.current) return;
@@ -78,12 +90,7 @@ export function usePage(
         } catch (failure) {
           setError(failure instanceof Error ? failure.message : 'Não deu para salvar a mudança.');
           // A página pode ter mudado por fora: busca de novo para a tela não mentir.
-          try {
-            const fresh = await api.get(latest.current.id);
-            if (fresh.kind === 'page') accept(fresh);
-          } catch {
-            // Sem rede: fica a última que deu certo.
-          }
+          await fetchLatest();
         }
         queueRef.current = queueRef.current.slice(1);
         setQueue(queueRef.current);
@@ -91,7 +98,12 @@ export function usePage(
     } finally {
       sending.current = false;
     }
-  }, [accept, api]);
+    // A IA pode ter anotado enquanto a mudança ia (a resposta dela já veio sem isso).
+    if (wanted.current) {
+      wanted.current = false;
+      await fetchLatest();
+    }
+  }, [accept, api, fetchLatest]);
 
   const dispatch = useCallback(
     (operation: PageOperationInput) => {
@@ -103,15 +115,13 @@ export function usePage(
   );
 
   const refresh = useCallback(async () => {
-    // Com mudança indo, a resposta dela já traz a página nova.
-    if (queueRef.current.length > 0) return;
-    try {
-      const fresh = await api.get(latest.current.id);
-      if (fresh.kind === 'page') accept(fresh);
-    } catch {
-      // Falhou a busca: tenta de novo na próxima vez.
+    // Com mudança indo, busca quando ela terminar: buscar agora poderia trazer a página sem ela.
+    if (queueRef.current.length > 0) {
+      wanted.current = true;
+      return;
     }
-  }, [accept, api]);
+    await fetchLatest();
+  }, [fetchLatest]);
 
   useEffect(() => {
     const visible = () => document.visibilityState === 'visible';

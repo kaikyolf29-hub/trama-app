@@ -31,6 +31,8 @@ export function createFakeProjects(initial: Project[] = []) {
   const pageOps: { id: string; operation: PageOperationInput }[] = [];
   /** Enquanto existir, as operações de página esperam por ele (a rede lenta de `holdPage`). */
   let pageGate: Promise<void> | null = null;
+  /** Onde a rede lenta segura: antes de a "API" aplicar a operação, ou só a resposta. */
+  let gateAt: 'request' | 'response' = 'request';
   const failures = new Map<Operation, string>();
   let counter = 0;
   // Sempre a partir de agora, para o que for editado aqui ficar mais recente que os projetos de teste.
@@ -155,7 +157,7 @@ export function createFakeProjects(initial: Project[] = []) {
       });
     }),
     pageOperation: vi.fn(async (id: string, operation: PageOperationInput) => {
-      if (pageGate) await pageGate;
+      if (pageGate && gateAt === 'request') await pageGate;
       const error = failure('page');
       if (error) return Promise.reject(error);
       const project = projects.get(id);
@@ -175,7 +177,8 @@ export function createFakeProjects(initial: Project[] = []) {
             ? project
             : { ...project, content, revision: project.revision + 1, updatedAt: now() };
         projects.set(id, saved);
-        return Promise.resolve(saved);
+        if (pageGate && gateAt === 'response') await pageGate;
+        return saved;
       } catch (failed) {
         if (failed instanceof PageOperationError) {
           return Promise.reject(new ApiError(failed.message, 409));
@@ -201,10 +204,11 @@ export function createFakeProjects(initial: Project[] = []) {
     /** As operações de página recebidas, na ordem. */
     pageOps,
     /**
-     * Segura as respostas das operações de página, como uma rede lenta: nada volta até chamar a
-     * função devolvida.
+     * Segura as operações de página, como uma rede lenta: nada volta até chamar a função
+     * devolvida. Com `'response'`, a "API" já aplica e grava; só a resposta demora.
      */
-    holdPage() {
+    holdPage(at: 'request' | 'response' = 'request') {
+      gateAt = at;
       let release = () => {};
       pageGate = new Promise<void>((resolve) => {
         release = () => {

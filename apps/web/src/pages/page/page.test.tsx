@@ -137,6 +137,25 @@ describe('página de projeto', () => {
     expect(await tasks().findByText('Arrumar a colisão')).toBeDefined();
   });
 
+  it('voltar para a aba com uma mudança indo: busca a página quando ela termina', async () => {
+    const { projects } = renderPage();
+    const composer = await screen.findByRole('textbox', { name: 'Escrever uma atualização' });
+    // A API grava a atualização da pessoa, mas a resposta demora.
+    const release = projects.holdPage('response');
+    fireEvent.change(composer, { target: { value: 'Comecei o projeto.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Publicar' }));
+    await waitFor(() => expect(projects.pageOps).toHaveLength(1));
+    // Nesse meio-tempo a IA anota, e a pessoa volta para a aba.
+    projects.external(ID, { op: 'add_update', text: 'Anotado pela IA no meio.' });
+    act(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    act(() => release());
+    const timeline = await screen.findByRole('list', { name: 'Linha do tempo' });
+    expect(await within(timeline).findByText('Anotado pela IA no meio.')).toBeDefined();
+    expect(within(timeline).getByText('Comecei o projeto.')).toBeDefined();
+  });
+
   it('fala, transcreve e "Organizar em tópicos" arruma o texto antes de publicar', async () => {
     const { recorder, ai } = renderPage({ texts: ['então hoje eu terminei a fase'] });
     fireEvent.click(await screen.findByRole('button', { name: 'Falar' }));
