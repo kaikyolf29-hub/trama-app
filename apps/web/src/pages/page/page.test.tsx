@@ -156,6 +156,27 @@ describe('página de projeto', () => {
     expect(within(timeline).getByText('Comecei o projeto.')).toBeDefined();
   });
 
+  it('mostra "Salvando…" e avisa antes de fechar a aba enquanto a mudança vai', async () => {
+    const { projects } = renderPage();
+    const field = await screen.findByRole('textbox', { name: 'Nova tarefa' });
+    const leave = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(leave()).toBe(false);
+
+    const release = projects.holdPage();
+    fireEvent.change(field, { target: { value: 'Desenhar o personagem' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(await screen.findByText('Salvando…')).toBeDefined();
+    expect(leave()).toBe(true);
+
+    act(() => release());
+    expect(await screen.findByText('Atualizada agora')).toBeDefined();
+    expect(leave()).toBe(false);
+  });
+
   it('fala, transcreve e "Organizar em tópicos" arruma o texto antes de publicar', async () => {
     const { recorder, ai } = renderPage({ texts: ['então hoje eu terminei a fase'] });
     fireEvent.click(await screen.findByRole('button', { name: 'Falar' }));
