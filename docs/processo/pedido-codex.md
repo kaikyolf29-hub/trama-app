@@ -87,5 +87,13 @@ pessoas, edite o rascunho, troque a tag para `app-v0.1.0` e publique (sem marcar
 GitHub perguntar). Se a pessoa dona do projeto só quiser instalar no próprio computador, baixe o
 instalador do sistema dela direto do rascunho e pule a publicação.
 
+## 7. Revisão final
+
+Com tudo ligado, faça a revisão final do projeto como manda o `AGENTS.md` ("Branches, commits e
+PRs", item 6). Suba o site no seu ambiente na nuvem, teste os fluxos de `docs/ANDAMENTO.md`
+("Teste de fumaça em produção") e escreva o relatório como comentário numa issue nova chamada
+"Revisão final do Codex". Termine com **Aprovar** ou **Pedir mudanças**, com cada ponto marcado
+como `[bloqueia]`, `[sugestão]` ou `[nit]`.
+
 Responda com: o que foi criado (só os nomes, nunca os valores), o resultado do deploy, a resposta
-do `/health` e qualquer coisa que um painel pediu e você não conseguiu fazer.
+do `/health`, o link da revisão e qualquer coisa que um painel pediu e você não conseguiu fazer.
