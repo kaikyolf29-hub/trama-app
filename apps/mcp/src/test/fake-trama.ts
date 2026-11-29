@@ -1,13 +1,19 @@
 import {
+  applyPageOperation,
   createAnyProjectRequestSchema,
   createEmptyFlow,
   createEmptyNotebook,
+  createEmptyPage,
   createEmptyScript,
   createLessonRequestSchema,
   createNoteRequestSchema,
   eventSchema,
   flowContentSchema,
   lessonSchema,
+  pageContentSchema,
+  pageOperationSchema,
+  PageOperationError,
+  pageProjectSchema,
   type AgendaEvent,
   type AiOrganizeResponse,
   type Lesson,
@@ -91,7 +97,9 @@ export function createFakeTrama(
             ? (data.content ?? createEmptyFlow())
             : data.kind === 'script'
               ? (data.content ?? createEmptyScript())
-              : (data.content ?? createEmptyNotebook());
+              : data.kind === 'page'
+                ? (data.content ?? createEmptyPage())
+                : (data.content ?? createEmptyNotebook());
         const at = now().toISOString();
         const project: ApiProject = {
           id: crypto.randomUUID(),
@@ -114,6 +122,44 @@ export function createFakeTrama(
           'auto',
         );
         return Promise.resolve(structuredClone(project));
+      },
+      pageOperation(id, operation) {
+        // Como a API de verdade: valida a operação, aplica na revisão atual e sobe a revisão.
+        const project = projects.get(id);
+        if (!project) return Promise.reject(notFound());
+        if (project.kind !== 'page') {
+          return Promise.reject(new TramaApiError(400, 'Este projeto não é uma página.'));
+        }
+        const parsed = pageOperationSchema.safeParse(operation);
+        if (!parsed.success) {
+          return Promise.reject(new TramaApiError(400, 'Mudança inválida na página.'));
+        }
+        try {
+          const current = pageContentSchema.parse(project.content);
+          const content = applyPageOperation(current, parsed.data, {
+            now: now().toISOString(),
+            author: { kind: 'person', name: 'Você' },
+          });
+          if (content !== current) {
+            project.content = content;
+            project.revision += 1;
+            project.updatedAt = now().toISOString();
+            writes.push(`page:${parsed.data.op}`);
+          }
+          return Promise.resolve(
+            pageProjectSchema.parse(
+              structuredClone({
+                ...project,
+                createdAt: project.updatedAt,
+              }),
+            ),
+          );
+        } catch (error) {
+          if (error instanceof PageOperationError) {
+            return Promise.reject(new TramaApiError(409, error.message));
+          }
+          throw error;
+        }
       },
       saveFlow(id, content, baseRevision) {
         const project = projects.get(id);

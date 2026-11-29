@@ -70,6 +70,11 @@ export const mcpToolNames = [
   'criar_roteiro',
   'registrar_estudo',
   'buscar_agenda',
+  'criar_pagina',
+  'ler_pagina',
+  'adicionar_tarefas',
+  'marcar_tarefa',
+  'registrar_atualizacao',
 ] as const;
 export const mcpToolNameSchema = z.enum(mcpToolNames);
 export type McpToolName = z.infer<typeof mcpToolNameSchema>;
@@ -85,6 +90,11 @@ export const mcpToolScopes: Record<McpToolName, McpScope> = {
   organizar_texto: MCP_SCOPE_WRITE,
   criar_roteiro: MCP_SCOPE_WRITE,
   registrar_estudo: MCP_SCOPE_WRITE,
+  ler_pagina: MCP_SCOPE_READ,
+  criar_pagina: MCP_SCOPE_WRITE,
+  adicionar_tarefas: MCP_SCOPE_WRITE,
+  marcar_tarefa: MCP_SCOPE_WRITE,
+  registrar_atualizacao: MCP_SCOPE_WRITE,
 };
 
 /** As permissões que uma ferramenta pede: leitura e, nas que escrevem, também a escrita. */
@@ -189,7 +199,8 @@ export type McpWriteAction =
   | 'marked_done'
   | 'text_organized'
   | 'script_created'
-  | 'study_logged';
+  | 'study_logged'
+  | 'page_created';
 
 const auditVerbs: Record<McpWriteAction, string> = {
   flow_created: 'Fluxo criado',
@@ -198,6 +209,7 @@ const auditVerbs: Record<McpWriteAction, string> = {
   text_organized: 'Texto organizado',
   script_created: 'Roteiro criado',
   study_logged: 'Estudo registrado',
+  page_created: 'Página criada',
 };
 
 export interface McpAuditNote {

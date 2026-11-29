@@ -38,7 +38,20 @@ import {
   summarizeAgenda,
   summarizeFlow,
   aiSuggestedTitle,
+  addTasksInputSchema,
+  addUpdateInputSchema,
+  cleanClientName,
+  createPageInputSchema,
+  findPageTask,
+  markTaskInputSchema,
+  pageContentSchema,
+  pageToolOutputSchema,
+  projectKindLabels,
+  readPageInputSchema,
+  summarizePage,
   type McpProjectRef,
+  type PageAuthor,
+  type PageContent,
   type McpToolName,
   type McpWriteAction,
   type ProjectStatus,
@@ -65,7 +78,8 @@ const INSTRUCTIONS = [
   'Comece por `listar_projetos` para achar o id do que a pessoa citou. `ler_fluxo` com formato "summary" mostra os ids dos blocos de um fluxo grande.',
   'Para criar ou ampliar um fluxo, dê um nome curto (`ref`) a cada bloco e ligue-os em `links`; as respostas devolvem o id de cada nome.',
   'Esta conexão nunca apaga nada. Escrever exige a permissão de escrita que a pessoa deu ao conectar; sem ela, as ferramentas de escrita falham.',
-  'Cada escrita deixa uma anotação na Agenda da pessoa com o seu nome. Fale com a pessoa em português do Brasil.',
+  'Para acompanhar um projeto de verdade (um jogo, um app, um curso), use a página do projeto: procure antes com `listar_projetos` (kind "page"); se não houver, `criar_pagina` com o que falta e a primeira atualização. Depois, `adicionar_tarefas`, `marcar_tarefa` quando terminar algo e `registrar_atualizacao` com o que mudou. Atualizações curtas, em tópicos ("## Título" e "- item"); tarefas curtas, uma ação cada.',
+  'Cada escrita deixa uma anotação na Agenda da pessoa com o seu nome (nas páginas, o próprio histórico mostra quem escreveu). Fale com a pessoa em português do Brasil.',
 ].join('\n');
 
 const text = (output: unknown): CallToolResult => ({
@@ -94,7 +108,7 @@ function describeError(tool: string, error: unknown): string {
 
 type Output<S extends z.ZodType> = z.infer<S>;
 
-/** Cria o servidor MCP com as nove ferramentas, para uma pessoa e um cliente. */
+/** Cria o servidor MCP com as quatorze ferramentas, para uma pessoa e um cliente. */
 export function createTramaServer(ctx: ToolContext): McpServer {
   const server = new McpServer({ name: 'trama', version: '0.1.0' }, { instructions: INSTRUCTIONS });
   const { api } = ctx;
@@ -130,8 +144,9 @@ export function createTramaServer(ctx: ToolContext): McpServer {
   ): Promise<{ project: ApiProject; content: z.infer<typeof flowContentSchema> }> {
     const project = await api.getProject(id);
     if (project.kind !== 'flow') {
+      const kind = projectKindLabels[project.kind].toLowerCase();
       throw new McpInputError(
-        `"${project.title}" é um ${project.kind === 'script' ? 'roteiro' : 'caderno'}, não um fluxo.`,
+        `"${project.title}" é ${project.kind === 'page' ? 'uma' : 'um'} ${kind}, não um fluxo.`,
       );
     }
     const content = flowContentSchema.safeParse(project.content);
@@ -435,5 +450,153 @@ export function createTramaServer(ctx: ToolContext): McpServer {
     },
   );
 
+  /* ---------------------------------------------------------------------------------------- */
+  /* Páginas de projeto                                                                       */
+  /* ---------------------------------------------------------------------------------------- */
+
+  /** Quem escreve pelo conector: a IA, com o nome que o cliente deu a si mesmo. */
+  const author: PageAuthor = {
+    kind: 'ai',
+    name: cleanClientName(ctx.clientName).slice(0, 60) || 'IA',
+  };
+
+  async function pageOf(id: string): Promise<{ project: ApiProject; content: PageContent }> {
+    const project = await api.getProject(id);
+    if (project.kind !== 'page') {
+      const kind = projectKindLabels[project.kind].toLowerCase();
+      throw new McpInputError(
+        `"${project.title}" é um ${kind}, não uma página de projeto. Use \`criar_pagina\` para criar uma.`,
+      );
+    }
+    const content = pageContentSchema.safeParse(project.content);
+    if (!content.success) {
+      throw new McpInputError(
+        `A página "${project.title}" tem um conteúdo que o Trama não entende.`,
+      );
+    }
+    return { project, content: content.data };
+  }
+
+  tool(
+    'criar_pagina',
+    {
+      title: 'Criar página de projeto',
+      description:
+        'Cria a página de um projeto (um jogo, um app, um curso...) com o que falta fazer e, se quiser, a primeira atualização. A pessoa vê no Trama, marca as tarefas e acompanha as suas atualizações.',
+      input: createPageInputSchema,
+      output: pageToolOutputSchema,
+    },
+    async (input) => {
+      const created = await api.createProject({
+        kind: 'page',
+        title: input.title,
+        content: { icon: input.icon ?? 'folder', about: input.about ?? '' },
+      });
+      let latest: {
+        project: Pick<ApiProject, 'id' | 'kind' | 'title'> & { revision?: number };
+        content: PageContent;
+      } = {
+        project: created,
+        content: pageContentSchema.parse(created.content),
+      };
+      if (input.tasks?.length) {
+        const page = await api.pageOperation(created.id, {
+          op: 'add_tasks',
+          texts: input.tasks,
+          author,
+        });
+        latest = { project: page, content: page.content };
+      }
+      if (input.update) {
+        const page = await api.pageOperation(created.id, {
+          op: 'add_update',
+          text: input.update,
+          author,
+        });
+        latest = { project: page, content: page.content };
+      }
+      await audit('page_created', input.title, created.id);
+      return { project: ref(latest.project), page: summarizePage(latest.content) };
+    },
+  );
+
+  tool(
+    'ler_pagina',
+    {
+      title: 'Ler página de projeto',
+      description:
+        'Mostra o que falta, o que já foi feito e as últimas atualizações de uma página de projeto, com os ids das tarefas.',
+      input: readPageInputSchema,
+      output: pageToolOutputSchema,
+    },
+    async (input) => {
+      const { project, content } = await pageOf(input.id);
+      return { project: ref(project), page: summarizePage(content, input.updates) };
+    },
+  );
+
+  tool(
+    'adicionar_tarefas',
+    {
+      title: 'Adicionar tarefas',
+      description:
+        'Acrescenta o que falta fazer na página do projeto. Tarefa igual a uma que ainda falta não entra de novo.',
+      input: addTasksInputSchema,
+      output: pageToolOutputSchema,
+    },
+    async (input) => {
+      const page = await api.pageOperation(input.id, {
+        op: 'add_tasks',
+        texts: input.tasks,
+        author,
+      });
+      return { project: ref(page), page: summarizePage(page.content) };
+    },
+  );
+
+  tool(
+    'marcar_tarefa',
+    {
+      title: 'Marcar tarefa',
+      description:
+        'Marca uma tarefa da página como feita (ou desmarca, com `done: false`), pelo id (de `ler_pagina`) ou pelo texto.',
+      input: markTaskInputSchema,
+      output: pageToolOutputSchema,
+    },
+    async (input) => {
+      let taskId = input.taskId;
+      if (!taskId) {
+        const { content } = await pageOf(input.id);
+        const found = findPageTask(content, { text: input.text });
+        if (!found) {
+          throw new McpInputError(
+            `Não achei a tarefa "${input.text ?? ''}" nesta página. Veja as tarefas com \`ler_pagina\`.`,
+          );
+        }
+        taskId = found.id;
+      }
+      const page = await api.pageOperation(input.id, { op: 'set_task', taskId, done: input.done });
+      return { project: ref(page), page: summarizePage(page.content) };
+    },
+  );
+
+  tool(
+    'registrar_atualizacao',
+    {
+      title: 'Registrar atualização',
+      description:
+        'Escreve na linha do tempo da página o que mudou no projeto, com o seu nome. Curta e em tópicos ("## Título" e "- item").',
+      input: addUpdateInputSchema,
+      output: pageToolOutputSchema,
+    },
+    async (input) => {
+      const page = await api.pageOperation(input.id, {
+        op: 'add_update',
+        text: input.text,
+        author,
+      });
+      return { project: ref(page), page: summarizePage(page.content) };
+    },
+  );
   return server;
 }
