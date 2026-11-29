@@ -71,6 +71,8 @@ describe('IA: preferências e chaves', () => {
     const settings = { provider: 'anthropic', model: 'claude-haiku-5-5', effort: 'fast' };
     expect(aiSettingsSchema.parse(settings)).toEqual(settings);
     expect(aiSettingsResponseSchema.parse({ settings: null }).settings).toBeNull();
+    expect(aiSettingsResponseSchema.parse({ settings: null }).enabled).toBe(true);
+    expect(aiSettingsResponseSchema.parse({ settings: null, enabled: false }).enabled).toBe(false);
     expect(aiSettingsSchema.safeParse({ ...settings, provider: 'meta' }).success).toBe(false);
     expect(aiSettingsSchema.safeParse({ ...settings, effort: 'max' }).success).toBe(false);
     expect(aiSettingsSchema.safeParse({ ...settings, model: '' }).success).toBe(false);
