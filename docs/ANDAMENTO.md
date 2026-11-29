@@ -1,20 +1,24 @@
 # Andamento do Trama
 
-Atualizado em **29 nov 2026** pela sessão do Claude Code. **Todo o plano que cabe nos planos
-grátis está feito e no ar** (etapas 0 a 4, menos a 4.2, que é paga). O que falta é só o que a
-pessoa dona do projeto precisa fazer nos painéis, num pedido único ao Codex
-(`docs/processo/pedido-codex.md`), e a revisão final do Codex. Este arquivo diz o que está no ar,
+Atualizado em **29 nov 2026, à noite** pela sessão do Claude Code. **Todo o plano que cabe nos
+planos grátis está feito e no ar** (etapas 0 a 4, menos a 4.2, que é paga), e o pedido de 29 nov
+também: a **Página do projeto** (a função principal: a IA conectada pelo MCP anota o que falta e as
+atualizações, e a pessoa marca na bolinha) e o **visual do Notion** no app todo. O que falta é a
+revisão do Codex destas últimas entregas. Este arquivo diz o que está no ar,
 o que falta e como continuar. O resto está nos lugares de sempre: `AGENTS.md` (regras),
 `docs/PLAN.md` (plano), `docs/DECISIONS.md` (decisões), `docs/DEPLOY.md` (deploy).
 
 ## O que está no ar
 
 - Site: https://trama.trama-kaiky.workers.dev · API: https://trama-api.trama-kaiky.workers.dev
-  · Conector MCP: https://trama-mcp.trama-kaiky.workers.dev (o `/health` responde; o login do
-  conector espera o segredo `MCP_ENCRYPTION_KEY`). Preview de cada PR em
+  · Conector MCP: https://trama-mcp.trama-kaiky.workers.dev/mcp (no ar, com o login ligado: o
+  segredo `MCP_ENCRYPTION_KEY` está no Worker). No Claude Code:
+  `claude mcp add --transport http trama https://trama-mcp.trama-kaiky.workers.dev/mcp`; no
+  Claude e no ChatGPT, o mesmo endereço como conector. Preview de cada PR em
   `https://pr-<N>-trama.trama-kaiky.workers.dev`.
 - **App de computador:** o workflow "App de computador" gerou os instaladores de Windows, macOS
-  (Apple e Intel) e Linux no rascunho de release "Trama para computador main" (tag `app-dev-1`),
+  (Apple e Intel) e Linux no rascunho de release "Trama para computador main" (tag `app-dev-2`,
+  já com o logo de Vice City),
   em GitHub → Releases. Publicar o rascunho é opcional (só deixa o link aberto para outras
   pessoas). Como gerar de novo: `docs/DEPLOY.md`, "App de computador".
 - Supabase: projeto `trama` (`jebksiyftodpbvhndoqf`, sa-east-1, plano grátis). Migrations
@@ -72,6 +76,8 @@ O painel ao vivo era um Artifact da conta anterior; a cópia dos dados está em
 | 4.1     | Exportar PNG e PDF, link só para leitura (#53, #54)                                 | Feito                                                                 |
 | 4.2     | Domínio, SPF e DKIM, Supabase Pro                                                   | Fica para quando o projeto crescer (é pago)                           |
 | 4.3     | App de computador com Tauri (#58)                                                   | Feito; instaladores no rascunho de release                            |
+| Pedido  | Página do projeto: o que falta, bolinha, atualizações, conector e voz (#71–#76)     | Feito (29 nov)                                                        |
+| Pedido  | Visual do Notion: fonte, barra, Início, Configurações, Templates (#77–#81)          | Feito (29 nov)                                                        |
 
 ## O que entrou em 29 nov
 
@@ -106,24 +112,42 @@ O painel ao vivo era um Artifact da conta anterior; a cópia dos dados está em
 - **Logo de Vice City (#66):** o painel do logo ganhou o degradê rosa, roxo e azul (o único
   degradê do Trama), também no favicon, nos e-mails e nos ícones do app de computador.
 - **Celular (#67):** sem o minimapa em tela estreita (tomava metade da largura).
+- **Revisão do Codex (#68, "Aprovar"):** as três sugestões entraram em #69 e #70 (o nome do
+  aplicativo na tela de consentimento vem do servidor; o e-mail de boas-vindas recusado pelo
+  remetente de teste não trava mais).
+- **Página do projeto (#71–#76)**, a função principal do pedido de 29 nov
+  (`docs/superpowers/specs/2026-11-29-pagina-e-visual-design.md`):
+  - novo tipo de projeto `page` (core em #71, banco em #72 com a migration `paginas`, API em
+    #73): ícone, "sobre", tarefas e atualizações; cada mudança é uma operação pequena
+    (`POST /projects/:id/page`), salva com nova tentativa quando duas chegam juntas;
+  - conector MCP (#74) com cinco ferramentas novas: `criar_pagina`, `ler_pagina`,
+    `adicionar_tarefas`, `marcar_tarefa` e `registrar_atualizacao`. A IA escreve com o nome
+    dela ("Claude Code", "ChatGPT");
+  - "Organizar em tópicos" (#75): a fala vira `## tópicos` e `- itens`, em ordem, do jeito que
+    uma IA entende;
+  - a tela (#76): a bolinha de marcar como a dos Lembretes do iPhone, "Feitas" recolhidas, a
+    caixa de escrever com o microfone (transcreve no navegador) e a linha do tempo. Sem chat de
+    IA dentro do Trama. A tela busca o que a IA anotou a cada 10 s e ao voltar para a aba.
+- **Visual do Notion (#77–#81):** fonte do sistema (Segoe UI no Windows, SF no Mac); barra
+  lateral com ícones, menu da conta e as seções Páginas, Fluxos e Roteiros com "+"; Início com a
+  saudação no centro, "Visitados recentemente" em cartões e a lista com selos de status;
+  Configurações com o menu à esquerda; Templates em galeria (e a "Página de projeto" não aparece
+  mais como "Fluxo"); no roteiro, o título de cena vazio voltou para a linha do tempo, como na
+  tela 3. Capturas em `docs/andamento/capturas/visual-*.png`.
 
 ## Pendências da pessoa dona do projeto (via Codex)
 
-Um pedido só, pronto para colar, em `docs/processo/pedido-codex.md`:
+O pedido de `docs/processo/pedido-codex.md` foi feito pelo Codex. Conferido em produção em 29 nov:
+a IA está ligada no servidor (Configurações → IA mostra os provedores), e o login do conector MCP
+responde. Não há pendência obrigatória. Ficam por decisão da pessoa dona do projeto:
 
-- Resend: a chave de envio.
-- Supabase: a chave secreta e os modelos de e-mail do login (troca de e-mail e nova senha).
-- Worker `trama-api`: os segredos `TOKEN_ENCRYPTION_KEY`, `RESEND_API_KEY`, `EMAIL_FROM` e
-  `SUPABASE_SECRET_KEY`, e a variável `API_URL`.
-- Worker `trama-mcp`: o segredo `MCP_ENCRYPTION_KEY`.
-
-Até lá ficam desligados em produção os e-mails da API (boas-vindas, resumo e lembrete), a IA
-(Falar e organizar, Organizar com IA) e o login do conector MCP; o resto funciona.
+- publicar o rascunho de release do app de computador (só deixa o link aberto para outras pessoas);
+- a etapa 4.2 (domínio, SPF e DKIM, Supabase Pro), que é paga, quando o projeto crescer.
 
 Conectores do Claude nesta conta: o do Supabase enxerga o projeto `trama` (o Claude Code aplica
 migrations, roda SQL e lê o Security Advisor). O da Cloudflare ("Cloudflare Developer Platform")
 está na conta dos Workers do Trama: cria KV, D1 e R2 e lista Workers, mas não grava segredos nem
-variáveis de Worker. Por isso os segredos vão no pedido ao Codex.
+variáveis de Worker. Segredos novos continuam indo por pedido ao Codex.
 
 ## Pontos para a revisão do Codex e melhorias anotadas
 
@@ -142,15 +166,19 @@ variáveis de Worker. Por isso os segredos vão no pedido ao Codex.
   para outras pessoas receberem, é preciso domínio próprio (etapa 4.2, paga).
 - App de computador sem assinatura (paga): o Windows e o macOS avisam na primeira vez
   (`docs/DEPLOY.md`).
+- E-mail de boas-vindas com endereço de teste (`fumaca-<n>@example.com`): o `POST /account/welcome`
+  responde 502, porque o Resend recusa o endereço com um erro diferente da recusa do remetente de
+  teste (essa já é tratada e não vira erro). O site tenta de novo na próxima carga. Com um
+  endereço de verdade, não foi conferido daqui.
+- Página do projeto: a tela busca o que a IA anotou a cada 10 s, com a aba à vista, e ao voltar
+  para a aba. Não há aviso instantâneo (seria um canal em tempo real, como o Realtime do Supabase).
 
 ## Próximos passos, em ordem
 
-1. Codex: o pedido de `docs/processo/pedido-codex.md`.
-2. Depois dele, repetir o teste de fumaça (`docs/processo/teste-de-fumaca-producao.cjs`) com a IA
-   ligada: Configurações → IA mostra os provedores, e Organizar com IA arruma de verdade com uma
-   chave real.
-3. Revisão final do Codex no GitHub (veja `AGENTS.md`, "Branches, commits e PRs").
-4. Quando o projeto crescer: etapa 4.2 (domínio, SPF e DKIM, Supabase Pro), por decisão da pessoa
+1. Revisão do Codex das entregas de 29 nov à noite (#69 a #84), no GitHub (veja `AGENTS.md`,
+   "Branches, commits e PRs"). Pontos para olhar: a Página do projeto com uma IA de verdade
+   conectada (Claude Code ou o app do Claude), e o visual novo no Windows (a fonte do sistema).
+2. Quando o projeto crescer: etapa 4.2 (domínio, SPF e DKIM, Supabase Pro), por decisão da pessoa
    dona do projeto.
 
 ## Como continuar (processo que vinha funcionando)
@@ -171,8 +199,12 @@ variáveis de Worker. Por isso os segredos vão no pedido ao Codex.
   do Supabase pede). Depois, renomear o arquivo para a versão aplicada.
 - **Conflitos em `docs/DECISIONS.md`:** `python3 docs/processo/resolver-decisions.py docs/DECISIONS.md`
   mantém as duas partes (primeiro a da `main`).
-- **Teste em produção:** `node docs/processo/teste-de-fumaca-producao.cjs <pasta> <e-mail>` com um
-  e-mail `fumaca-<n>@example.com`; depois, apagar a conta pelo SQL do conector do Supabase
+- **Teste em produção:** `NODE_USE_ENV_PROXY=1 node docs/processo/teste-de-fumaca-producao.cjs
+  <pasta> <e-mail>` com um e-mail `fumaca-<n>@example.com` (o teste também conecta um cliente MCP
+  de mentira, pelo login de verdade, e anota na página); depois, apagar a conta pelo SQL do conector do Supabase
   (`delete from auth.users where email = '<o e-mail>'`, que leva os projetos e os links junto).
+- **Rede lenta nos testes:** a API falsa do e2e tem `api.delay` e a dos testes de unidade tem
+  `holdPage()` (segura a operação inteira ou só a resposta). Os dois problemas da página achados
+  em 29 nov só apareciam com a rede de verdade.
 - **Nunca:** segredo no repositório ou no chat, plano pago, merge com CI vermelho, dado de teste
   deixado em produção.
