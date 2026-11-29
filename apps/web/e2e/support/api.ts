@@ -1,16 +1,42 @@
 import {
+  aiOrganizeRequestSchema,
+  applyNotebookUpdate,
+  applyProfileUpdate,
+  createAnyProjectRequestSchema,
   createEmptyFlow,
+  createEmptyScript,
+  createLessonRequestSchema,
   createNoteRequestSchema,
-  createProjectRequestSchema,
+  createNotebookRequestSchema,
+  DEFAULT_EMAIL_PREFERENCES,
+  DEFAULT_TIME_ZONE,
+  notebookContentSchema,
   saveProjectRequestSchema,
+  saveScriptRequestSchema,
+  sortLessons,
+  updateLessonRequestSchema,
+  updateNotebookRequestSchema,
+  updateProfileRequestSchema,
   updateProjectRequestSchema,
   type AgendaEvent,
+  type AiKeySummary,
+  type AiOrganizeRequest,
+  type AiOrganizeResponse,
+  type AiSettings,
   type FlowContent,
   type FlowProject,
+  type Lesson,
+  type NotebookProject,
+  type Profile,
+  type Project,
   type ProjectSummary,
   type SaveProjectRequest,
+  type SaveScriptRequest,
+  type ScriptContent,
+  type ScriptProject,
 } from '@trama/core';
 import type { Page, Route } from '@playwright/test';
+import { sampleEstimate, sampleResponses } from '../../src/test/ai-samples';
 
 /** Endereço da API que o site usa no `vite build` (VITE_API_URL do apps/web/.env). */
 export const API_URL = 'http://localhost:8787';
@@ -32,6 +58,7 @@ export interface ApiCall {
 
 /** O que `FakeApi.seed` aceita: tudo o que faltar recebe um valor padrão. */
 export type ProjectSeed = Partial<Omit<FlowProject, 'content'>> & { content?: FlowContent };
+export type ScriptSeed = Partial<Omit<ScriptProject, 'content'>> & { content?: ScriptContent };
 
 /**
  * A API de projetos (apps/api) em memória, ligada a uma página por `page.route`: criar,
@@ -39,12 +66,40 @@ export type ProjectSeed = Partial<Omit<FlowProject, 'content'>> & { content?: Fl
  * corpos com os esquemas do `@trama/core`, como a API de verdade, e anota cada pedido.
  */
 export class FakeApi {
-  readonly projects = new Map<string, FlowProject>();
+  readonly projects = new Map<string, Project>();
   /** Eventos da Agenda (GET, POST e DELETE de `/events`). */
   readonly events = new Map<string, AgendaEvent>();
+  /** Cadernos de Estudos (`/notebooks`) e as aulas deles (`/notebooks/:id/lessons`, `/lessons`). */
+  readonly notebooks = new Map<string, NotebookProject>();
+  readonly lessons = new Map<string, Lesson>();
+  /** O perfil (`/account/profile`): fuso e preferências de e-mail. */
+  profile: Profile = {
+    name: 'Ana Souza',
+    timezone: DEFAULT_TIME_ZONE,
+    emailPreferences: { ...DEFAULT_EMAIL_PREFERENCES },
+  };
   readonly calls: ApiCall[] = [];
-  /** Cada PUT aceito, com o projeto e o pedido, na ordem. */
-  readonly saves: { id: string; request: SaveProjectRequest }[] = [];
+  /** IA: o que a pessoa escolheu em Configurações e as chaves guardadas. */
+  aiSettings: AiSettings | null = {
+    provider: 'anthropic',
+    model: 'claude-haiku-5-5',
+    effort: 'balanced',
+  };
+  aiKeys: AiKeySummary[] = [
+    { provider: 'anthropic', last4: '1234', savedAt: '2026-11-27T12:00:00.000Z' },
+  ];
+  /** A resposta de organizar por formato (a rede de verdade nunca é chamada). */
+  aiResponses: Record<AiOrganizeRequest['format'], AiOrganizeResponse> = { ...sampleResponses };
+  /** Erros das próximas chamadas de organizar, um por chamada. */
+  aiFailures: { status: number; message: string; code: string }[] = [];
+  /** Cada PUT aceito, com o projeto e o pedido, na ordem (fluxos e roteiros). */
+  readonly saves: { id: string; request: SaveProjectRequest | SaveScriptRequest }[] = [];
+  /** Os roteiros da "conta" (criados por POST /projects com `kind: 'script'` ou por `seedScript`). */
+  get scripts(): ScriptProject[] {
+    return [...this.projects.values()].filter(
+      (project): project is ScriptProject => project.kind === 'script',
+    );
+  }
   private tick = 0;
   private failures = new Map<string, number>();
 
@@ -70,6 +125,25 @@ export class FakeApi {
     return project;
   }
 
+  /** Cria um roteiro já existente na "conta". */
+  seedScript(input: ScriptSeed = {}): ScriptProject {
+    const at = this.now();
+    const project: ScriptProject = {
+      id: crypto.randomUUID(),
+      kind: 'script',
+      title: 'Roteiro de teste',
+      status: 'draft',
+      driveFileId: null,
+      revision: 1,
+      createdAt: at,
+      updatedAt: at,
+      content: createEmptyScript(),
+      ...input,
+    };
+    this.projects.set(project.id, project);
+    return project;
+  }
+
   /** Põe um evento na Agenda da "conta". Sem projeto, é uma anotação feita à mão. */
   seedEvent(
     input: Pick<AgendaEvent, 'type' | 'occurredAt' | 'title'> & Partial<AgendaEvent>,
@@ -88,9 +162,76 @@ export class FakeApi {
     return event;
   }
 
+  /** Cria um caderno de Estudos já existente na "conta". */
+  seedNotebook(
+    input: Partial<Omit<NotebookProject, 'content'>> & {
+      content?: Partial<NotebookProject['content']>;
+    } = {},
+  ): NotebookProject {
+    const at = this.now();
+    const { content, ...rest } = input;
+    const notebook: NotebookProject = {
+      id: crypto.randomUUID(),
+      kind: 'notebook',
+      title: 'Caderno de teste',
+      status: 'draft',
+      driveFileId: null,
+      revision: 1,
+      createdAt: at,
+      updatedAt: at,
+      ...rest,
+      content: notebookContentSchema.parse(content ?? {}),
+    };
+    this.notebooks.set(notebook.id, notebook);
+    return notebook;
+  }
+
+  /** Põe uma aula num caderno. */
+  seedLesson(notebookId: string, input: Partial<Lesson> = {}): Lesson {
+    const at = this.now();
+    const siblings = [...this.lessons.values()].filter((l) => l.notebookId === notebookId);
+    const lesson: Lesson = {
+      id: crypto.randomUUID(),
+      notebookId,
+      title: 'Aula de teste',
+      notes: '',
+      status: 'studying',
+      studiedAt: null,
+      reviewedAt: null,
+      reviewOn: null,
+      position: siblings.length,
+      createdAt: at,
+      updatedAt: at,
+      ...input,
+    };
+    this.lessons.set(lesson.id, lesson);
+    return lesson;
+  }
+
   /** O PUT mais recente aceito para o projeto. */
   lastSave(id: string): SaveProjectRequest | undefined {
-    return this.saves.filter((save) => save.id === id).at(-1)?.request;
+    return this.saves.filter((save) => save.id === id).at(-1)?.request as
+      SaveProjectRequest | undefined;
+  }
+
+  /** O PUT mais recente aceito para um roteiro. */
+  lastScriptSave(id: string): SaveScriptRequest | undefined {
+    return this.saves.filter((save) => save.id === id).at(-1)?.request as
+      SaveScriptRequest | undefined;
+  }
+
+  /** O fluxo gravado de um projeto (o quadro), ou erro se o projeto não for um fluxo. */
+  flow(id: string): FlowProject {
+    const project = this.projects.get(id);
+    if (project?.kind !== 'flow') throw new Error(`o projeto ${id} não é um fluxo`);
+    return project;
+  }
+
+  /** O roteiro gravado de um projeto, ou erro se o projeto não for um roteiro. */
+  script(id: string): ScriptProject {
+    const project = this.projects.get(id);
+    if (project?.kind !== 'script') throw new Error(`o projeto ${id} não é um roteiro`);
+    return project;
   }
 
   /** Chamadas já feitas com o método e o caminho (aceita prefixo com `*` no fim). */
@@ -118,7 +259,7 @@ export class FakeApi {
     return new Date(Date.now() + this.tick++ * 1000).toISOString();
   }
 
-  private summary(project: FlowProject): ProjectSummary {
+  private summary(project: Project): ProjectSummary {
     const { id, kind, title, status, revision, updatedAt } = project;
     return { id, kind, title, status, revision, updatedAt };
   }
@@ -133,6 +274,29 @@ export class FakeApi {
 
   private error(route: Route, status: number, message: string) {
     return this.json(route, status, { error: message });
+  }
+
+  private handleAi(route: Route, method: string, path: string, body: unknown) {
+    if (path === '/ai/settings' && method === 'GET') {
+      return this.json(route, 200, { settings: this.aiSettings });
+    }
+    if (path === '/ai/keys' && method === 'GET')
+      return this.json(route, 200, { keys: this.aiKeys });
+    if (path === '/ai/estimate' && method === 'POST') {
+      const parsed = aiOrganizeRequestSchema.safeParse(body);
+      if (!parsed.success) return this.error(route, 400, 'Pedido inválido.');
+      return this.json(route, 200, sampleEstimate);
+    }
+    if (path === '/ai/organize' && method === 'POST') {
+      const parsed = aiOrganizeRequestSchema.safeParse(body);
+      if (!parsed.success) return this.error(route, 400, 'Pedido inválido.');
+      const failure = this.aiFailures.shift();
+      if (failure) {
+        return this.json(route, failure.status, { error: failure.message, code: failure.code });
+      }
+      return this.json(route, 200, this.aiResponses[parsed.data.format]);
+    }
+    return this.error(route, 404, 'Rota não encontrada.');
   }
 
   private handleEvents(route: Route, method: string, url: URL, path: string, body: unknown) {
@@ -169,6 +333,134 @@ export class FakeApi {
     return this.error(route, 404, 'Rota não encontrada.');
   }
 
+  /** O que o banco faz sozinho: aula estudada ou revisada vira evento da Agenda. */
+  private logLesson(before: Lesson | undefined, lesson: Lesson) {
+    const notebook = this.notebooks.get(lesson.notebookId);
+    for (const [type, at, previous] of [
+      ['studied', lesson.studiedAt, before?.studiedAt],
+      ['reviewed', lesson.reviewedAt, before?.reviewedAt],
+    ] as const) {
+      if (at && at !== previous) {
+        this.seedEvent({
+          type,
+          occurredAt: at,
+          title: lesson.title,
+          detail: notebook?.title ?? null,
+          projectId: lesson.notebookId,
+          projectKind: 'notebook',
+          lessonId: lesson.id,
+        });
+      }
+    }
+  }
+
+  private handleLessons(
+    route: Route,
+    method: string,
+    notebookId: string,
+    lessonId: string | undefined,
+    body: unknown,
+  ) {
+    if (!this.notebooks.has(notebookId)) return this.error(route, 404, 'Caderno não encontrado.');
+    if (lessonId === undefined) {
+      if (method === 'GET') {
+        const own = [...this.lessons.values()].filter((l) => l.notebookId === notebookId);
+        return this.json(route, 200, sortLessons(own));
+      }
+      if (method === 'POST') {
+        const parsed = createLessonRequestSchema.safeParse(body);
+        if (!parsed.success) return this.error(route, 400, 'Dados da aula inválidos.');
+        const { studiedAt, reviewedAt, reviewOn, ...rest } = parsed.data;
+        const lesson = this.seedLesson(notebookId, {
+          ...rest,
+          ...(studiedAt === undefined ? {} : { studiedAt }),
+          ...(reviewedAt === undefined ? {} : { reviewedAt }),
+          ...(reviewOn === undefined ? {} : { reviewOn }),
+        });
+        this.logLesson(undefined, lesson);
+        return this.json(route, 201, lesson);
+      }
+      return this.error(route, 405, 'Método não permitido.');
+    }
+    const lesson = this.lessons.get(lessonId);
+    if (!lesson || lesson.notebookId !== notebookId) {
+      return this.error(route, 404, 'Aula não encontrada.');
+    }
+    if (method === 'DELETE') {
+      this.lessons.delete(lessonId);
+      return route.fulfill({ status: 204, headers: CORS });
+    }
+    if (method === 'PATCH') {
+      const parsed = updateLessonRequestSchema.safeParse(body);
+      if (!parsed.success) return this.error(route, 400, 'Dados da aula inválidos.');
+      const changes = Object.fromEntries(
+        Object.entries(parsed.data).filter(([, value]) => value !== undefined),
+      );
+      const updated: Lesson = { ...lesson, ...changes, updatedAt: this.now() };
+      this.lessons.set(lessonId, updated);
+      this.logLesson(lesson, updated);
+      return this.json(route, 200, updated);
+    }
+    return this.error(route, 405, 'Método não permitido.');
+  }
+
+  private handleNotebooks(route: Route, method: string, path: string, body: unknown) {
+    const match = /^\/notebooks(?:\/([^/]+)(?:\/lessons(?:\/([^/]+))?)?)?$/.exec(path);
+    if (!match) return this.error(route, 404, 'Rota não encontrada.');
+    const [, id, lessonId] = match;
+    if (id === undefined) {
+      if (method === 'GET') return this.json(route, 200, [...this.notebooks.values()]);
+      if (method === 'POST') {
+        const parsed = createNotebookRequestSchema.safeParse(body);
+        if (!parsed.success) return this.error(route, 400, 'Dados do caderno inválidos.');
+        const notebook = this.seedNotebook({
+          title: parsed.data.title,
+          content: parsed.data.content ?? {},
+        });
+        this.seedEvent({
+          type: 'created',
+          occurredAt: notebook.createdAt,
+          title: notebook.title,
+          projectId: notebook.id,
+          projectKind: 'notebook',
+        });
+        return this.json(route, 201, notebook);
+      }
+      return this.error(route, 405, 'Método não permitido.');
+    }
+    if (path.includes('/lessons')) return this.handleLessons(route, method, id, lessonId, body);
+    const notebook = this.notebooks.get(id);
+    if (!notebook) return this.error(route, 404, 'Caderno não encontrado.');
+    if (method === 'GET') return this.json(route, 200, notebook);
+    if (method === 'PATCH') {
+      const parsed = updateNotebookRequestSchema.safeParse(body);
+      if (!parsed.success) return this.error(route, 400, 'Pedido inválido.');
+      const { title, ...patch } = parsed.data;
+      const contentChanges = Object.values(patch).some((value) => value !== undefined);
+      const updated: NotebookProject = {
+        ...notebook,
+        title: title ?? notebook.title,
+        content: applyNotebookUpdate(notebook.content, patch),
+        revision: contentChanges ? notebook.revision + 1 : notebook.revision,
+        updatedAt: this.now(),
+      };
+      this.notebooks.set(id, updated);
+      return this.json(route, 200, updated);
+    }
+    return this.error(route, 405, 'Método não permitido.');
+  }
+
+  private handleAccount(route: Route, method: string, body: unknown) {
+    if (method === 'GET') return this.json(route, 200, this.profile);
+    if (method === 'PATCH') {
+      const parsed = updateProfileRequestSchema.safeParse(body);
+      if (!parsed.success) return this.error(route, 400, 'Pedido inválido.');
+      this.profile = applyProfileUpdate(this.profile, parsed.data);
+      return this.json(route, 200, this.profile);
+    }
+    return this.error(route, 405, 'Método não permitido.');
+  }
+
   private async handle(route: Route) {
     const request = route.request();
     const method = request.method();
@@ -198,13 +490,31 @@ export class FakeApi {
       return this.error(route, 401, 'Entre na sua conta para continuar.');
     }
 
+    if (path.startsWith('/ai/')) return this.handleAi(route, method, path, body);
+
     if (path === '/events' || path.startsWith('/events/')) {
       return this.handleEvents(route, method, url, path, body);
     }
 
+    if (path === '/notebooks' || path.startsWith('/notebooks/')) {
+      return this.handleNotebooks(route, method, path, body);
+    }
+    if (path === '/lessons' && method === 'GET') {
+      return this.json(route, 200, [...this.lessons.values()]);
+    }
+    if (path === '/account/profile') return this.handleAccount(route, method, body);
+
     const match = /^\/projects(?:\/([^/]+))?$/.exec(path);
     if (!match) return this.error(route, 404, 'Rota não encontrada.');
     const id = match[1];
+    // Apagar um caderno é apagar o projeto (e as aulas vão junto).
+    if (id !== undefined && this.notebooks.has(id) && method === 'DELETE') {
+      this.notebooks.delete(id);
+      for (const lesson of this.lessons.values()) {
+        if (lesson.notebookId === id) this.lessons.delete(lesson.id);
+      }
+      return route.fulfill({ status: 204, headers: CORS });
+    }
 
     if (id === undefined) {
       if (method === 'GET') {
@@ -214,12 +524,19 @@ export class FakeApi {
         return this.json(route, 200, list);
       }
       if (method === 'POST') {
-        const parsed = createProjectRequestSchema.safeParse(body);
-        if (!parsed.success) return this.error(route, 400, 'Pedido inválido.');
-        const project = this.seed({
-          title: parsed.data.title,
-          content: parsed.data.content ?? createEmptyFlow(),
-        });
+        const parsed = createAnyProjectRequestSchema.safeParse(body);
+        // O site cria cadernos pelo POST /notebooks; aqui, só fluxo e roteiro.
+        if (!parsed.success || parsed.data.kind === 'notebook') {
+          return this.error(route, 400, 'Pedido inválido.');
+        }
+        const request = parsed.data;
+        const project =
+          request.kind === 'script'
+            ? this.seedScript({
+                title: request.title,
+                content: request.content ?? createEmptyScript(),
+              })
+            : this.seed({ title: request.title, content: request.content ?? createEmptyFlow() });
         return this.json(route, 201, project);
       }
       return this.error(route, 405, 'Método não permitido.');
@@ -245,16 +562,20 @@ export class FakeApi {
     }
 
     if (method === 'PUT') {
-      const parsed = saveProjectRequestSchema.safeParse(body);
+      // Como a API: o conteúdo é validado pelo esquema do tipo do projeto gravado.
+      const parsed =
+        project.kind === 'script'
+          ? saveScriptRequestSchema.safeParse(body)
+          : saveProjectRequestSchema.safeParse(body);
       if (!parsed.success) return this.error(route, 400, 'Pedido inválido.');
       this.saves.push({ id, request: parsed.data });
-      const saved: FlowProject = {
+      const saved = {
         ...project,
         content: parsed.data.content,
         title: parsed.data.title ?? project.title,
         revision: project.revision + 1,
         updatedAt: this.now(),
-      };
+      } as Project;
       this.projects.set(id, saved);
       return this.json(route, 200, {
         revision: saved.revision,
