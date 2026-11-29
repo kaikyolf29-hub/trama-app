@@ -14,9 +14,11 @@ import {
 const onGrid = (value: number) => value % GRID_SIZE === 0;
 
 describe('modelos de início', () => {
-  it('são os seis do plano, na ordem da tela 4', () => {
+  it('são os seis da tela 4 e os dois mapas, logo depois do fluxo em branco', () => {
     expect(flowTemplates.map((item) => item.id)).toEqual([
       'blank',
+      'mindmap',
+      'visual',
       'lesson',
       'video',
       'plan',
@@ -28,6 +30,8 @@ describe('modelos de início', () => {
     );
     expect(flowTemplates.map((item) => item.title)).toEqual([
       'Fluxo em branco',
+      'Mapa mental',
+      'Mapa visual',
       'Aula por etapas',
       'Fluxo de vídeo',
       'Plano de projeto',
@@ -152,6 +156,37 @@ describe('modelos de início', () => {
   it('falar e organizar abre um quadro vazio: a voz e a IA ficam na tela de voz', () => {
     const flow = getFlowTemplate('voice').content();
     expect([flow.blocks, flow.frames, flow.arrows, flow.presentation]).toEqual([[], [], [], []]);
+  });
+
+  it('o mapa mental: ideia central em elipse, cada ramo ligado a ela e cada ideia ao seu ramo', () => {
+    const flow = getFlowTemplate('mindmap').content();
+    expect(flow.frames).toEqual([]);
+    const center = flow.blocks.find((block) => block.id === 'ideia-central');
+    expect(center?.type === 'shape' && center.shape).toBe('ellipse');
+    const fromCenter = flow.arrows.filter((arrow) => arrow.from.nodeId === 'ideia-central');
+    expect(fromCenter).toHaveLength(4);
+    // Todo bloco de forma recebe exatamente uma seta: o mapa é uma árvore com a raiz no centro.
+    const shapes = flow.blocks.filter((block) => block.type === 'shape' && block.id !== center?.id);
+    for (const shape of shapes) {
+      expect(
+        flow.arrows.filter((arrow) => arrow.to.nodeId === shape.id),
+        shape.id,
+      ).toHaveLength(1);
+    }
+    expect(flow.blocks.some((block) => block.type === 'text' && /Tab/.test(block.text))).toBe(true);
+  });
+
+  it('o mapa visual: formas soltas, decisão em losango e setas com texto', () => {
+    const flow = getFlowTemplate('visual').content();
+    expect(flow.frames).toEqual([]);
+    expect(flow.blocks.some((block) => block.type === 'shape' && block.shape === 'diamond')).toBe(
+      true,
+    );
+    expect(flow.arrows.map((arrow) => arrow.label).filter(Boolean)).toEqual([
+      'Sim',
+      'Não',
+      'De novo',
+    ]);
   });
 
   it('getFlowTemplate recusa um modelo que não existe', () => {

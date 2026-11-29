@@ -9,17 +9,30 @@ import {
 import type { ProjectKind } from '../project';
 import type { ScriptContent } from '../script';
 import { lessonTemplateContent } from './lesson';
+import { mindmapTemplateContent } from './mindmap';
 import { planTemplateContent } from './plan';
 import { scriptTemplateContent } from './script';
 import { scriptDocTemplateContent } from './script-doc';
 import { videoTemplateContent } from './video';
+import { visualTemplateContent } from './visual';
 import { voiceTemplateContent } from './voice';
 
 /**
  * Modelos de início (docs/PLAN.md, "Modelos de início" e tela 4): cada um é um fluxo válido,
- * montado na grade de 8 px, que a pessoa escolhe na tela Início para não começar do zero.
+ * montado na grade de 8 px, que a pessoa escolhe na tela Início para não começar do zero. O mapa
+ * mental e o mapa visual entraram depois da tela 4, logo depois do fluxo em branco
+ * (`docs/DECISIONS.md`, 29 nov 2026).
  */
-export const flowTemplateIdSchema = z.enum(['blank', 'lesson', 'video', 'plan', 'script', 'voice']);
+export const flowTemplateIdSchema = z.enum([
+  'blank',
+  'mindmap',
+  'visual',
+  'lesson',
+  'video',
+  'plan',
+  'script',
+  'voice',
+]);
 export type FlowTemplateId = z.infer<typeof flowTemplateIdSchema>;
 
 export interface FlowTemplate {
@@ -46,7 +59,7 @@ function template(
   return { ...fields, kind: 'flow', content: () => flowContentSchema.parse(source()) };
 }
 
-/** Os modelos, na ordem da tela 4. */
+/** Os modelos, na ordem da tela 4 (com os dois mapas depois do fluxo em branco). */
 export const flowTemplates: readonly FlowTemplate[] = [
   template(
     {
@@ -56,6 +69,24 @@ export const flowTemplates: readonly FlowTemplate[] = [
       projectTitle: 'Sem título',
     },
     createEmptyFlow,
+  ),
+  template(
+    {
+      id: 'mindmap',
+      title: 'Mapa mental',
+      description: 'Ideia no centro, ramos que crescem com Tab',
+      projectTitle: 'Mapa mental',
+    },
+    () => mindmapTemplateContent,
+  ),
+  template(
+    {
+      id: 'visual',
+      title: 'Mapa visual',
+      description: 'Formas, setas com texto e notas soltas',
+      projectTitle: 'Mapa visual',
+    },
+    () => visualTemplateContent,
   ),
   template(
     {
