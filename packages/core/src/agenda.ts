@@ -5,13 +5,17 @@ import { dateTimeSchema } from './status';
 
 /**
  * Eventos da Agenda (docs/PLAN.md, tabela `events`): o que aconteceu e quando. O banco grava
- * sozinho os automáticos (projeto criado, editado, concluído, aula estudada ou revisada); a
- * pessoa só escreve à mão uma anotação, com a data e a hora que escolher.
+ * sozinho os automáticos (projeto criado, editado, concluído, selo de um cartão marcado, aula
+ * estudada ou revisada); a pessoa só escreve à mão uma anotação, com a data e a hora que escolher.
+ *
+ * No selo marcado (`badge`), o título é o texto do selo ("Vídeo pronto") e o detalhe, o cartão e
+ * o fluxo ("Thumbnail do vídeo 12 · Episódio 12").
  */
 export const eventTypeSchema = z.enum([
   'created',
   'edited',
   'completed',
+  'badge',
   'studied',
   'reviewed',
   'note',
@@ -22,6 +26,7 @@ export const eventTypeLabels: Record<EventType, string> = {
   created: 'Criado',
   edited: 'Editado',
   completed: 'Concluído',
+  badge: 'Selo marcado',
   studied: 'Aula estudada',
   reviewed: 'Aula revisada',
   note: 'Anotação',

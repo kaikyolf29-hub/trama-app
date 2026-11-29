@@ -76,6 +76,23 @@ describe('rótulos e permissões', () => {
     expect(eventLabel({ type: 'created', projectKind: null })).toBe('Projeto criado');
     expect(eventLabel({ type: 'studied', projectKind: 'notebook' })).toBe('Aula estudada');
     expect(eventLabel({ type: 'note', projectKind: null })).toBe('Anotação');
+    expect(eventLabel({ type: 'badge', projectKind: 'flow' })).toBe('Selo marcado');
+  });
+
+  it('o selo marcado é automático, como os outros eventos do Trama', () => {
+    const badge = {
+      id: '00000000-0000-4000-8000-000000000009',
+      type: 'badge',
+      occurredAt: '2026-11-29T10:00:00-03:00',
+      projectId: '00000000-0000-4000-8000-000000000001',
+      projectKind: 'flow',
+      title: 'Vídeo pronto',
+      detail: 'Thumbnail do vídeo 12 · Episódio 12',
+      source: 'auto',
+      createdAt: '2026-11-29T10:00:00-03:00',
+    };
+    expect(eventSchema.safeParse(badge).success).toBe(true);
+    expect(eventSchema.safeParse({ ...badge, source: 'manual' }).success).toBe(false);
   });
 
   it('só apaga o que é manual', () => {

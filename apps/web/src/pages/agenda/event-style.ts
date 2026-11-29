@@ -39,6 +39,12 @@ export const eventStyles: Record<EventType, EventStyle> = {
     title: 'text-done-text',
     dot: 'bg-done-text',
   },
+  badge: {
+    icon: DoneIcon,
+    chip: 'bg-done-surface text-done-text',
+    title: 'text-done-text',
+    dot: 'bg-done-text',
+  },
   studied: {
     icon: StudyIcon,
     chip: 'bg-note-yellow-bg text-note-yellow-fg',
@@ -59,14 +65,21 @@ export const eventStyles: Record<EventType, EventStyle> = {
   },
 };
 
-/** A primeira linha do evento: "Fluxo criado", "Aula estudada" ou o texto da anotação. */
+/**
+ * A primeira linha do evento: "Fluxo criado", "Aula estudada", o texto do selo marcado ("Vídeo
+ * pronto") ou o texto da anotação.
+ */
 export function eventHeadline(event: AgendaEvent): string {
-  return event.type === 'note' ? event.title : eventLabel(event);
+  return event.type === 'note' || event.type === 'badge' ? event.title : eventLabel(event);
 }
 
-/** A segunda linha: o nome do projeto (e do caderno, numa aula) ou o detalhe da anotação. */
+/**
+ * A segunda linha: o nome do projeto (e do caderno, numa aula), o cartão e o fluxo do selo, ou o
+ * detalhe da anotação.
+ */
 export function eventSubline(event: AgendaEvent): string {
-  const parts = event.type === 'note' ? [event.detail] : [event.title, event.detail];
+  const parts =
+    event.type === 'note' || event.type === 'badge' ? [event.detail] : [event.title, event.detail];
   return parts.filter((part): part is string => Boolean(part)).join(' · ');
 }
 
