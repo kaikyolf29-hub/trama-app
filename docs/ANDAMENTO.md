@@ -19,8 +19,8 @@ o que falta e como continuar. O resto está nos lugares de sempre: `AGENTS.md` (
   pessoas). Como gerar de novo: `docs/DEPLOY.md`, "App de computador".
 - Supabase: projeto `trama` (`jebksiyftodpbvhndoqf`, sa-east-1, plano grátis). Migrations
   aplicadas, na ordem: `profiles`, `arquivos`, `projetos`, `drive`, `boas_vindas`,
-  `agenda_aulas`, `ia`, `emails_estudos`, `selo_agenda` e `compartilhar` (as duas últimas em
-  29 nov). Os arquivos em `supabase/migrations/` têm a versão aplicada no nome.
+  `agenda_aulas`, `ia`, `emails_estudos`, `selo_agenda`, `compartilhar` e `paginas` (as três
+  últimas em 29 nov). Os arquivos em `supabase/migrations/` têm a versão aplicada no nome.
 - **Sem Google** (decisão de 29 nov): nada de Google Drive nem de entrar com Google. O código do
   Drive (etapa 1.6) fica no repositório, desligado, e o cartão do Drive some do Início.
 - **Teste de fumaça em produção (29 nov, 09:50 UTC)**, com uma conta temporária apagada em
