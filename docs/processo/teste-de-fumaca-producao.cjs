@@ -1,9 +1,14 @@
-// Teste de fumaça em produção: cria uma conta temporária e passa pelas telas principais. A conta
-// é apagada depois, pelo banco (`delete from auth.users where email = '<o e-mail>'`).
-// Uso: node docs/processo/teste-de-fumaca-producao.cjs <pasta das capturas> <e-mail temporário>
+// Teste de fumaça em produção: cria uma conta temporária e passa pelas telas principais, inclusive
+// uma IA que se conecta pelo conector MCP e anota na página do projeto. A conta é apagada depois,
+// pelo banco (`delete from auth.users where email = '<o e-mail>'`).
+// Uso: NODE_USE_ENV_PROXY=1 node docs/processo/teste-de-fumaca-producao.cjs <pasta> <e-mail>
+// (o NODE_USE_ENV_PROXY faz o fetch do Node passar pelo proxy do ambiente, quando houver um).
+const crypto = require('node:crypto');
 const { chromium, devices } = require('playwright');
 
-const SITE = 'https://trama.trama-kaiky.workers.dev';
+// TRAMA_SITE troca o site (por exemplo, o preview de um PR); a API e o conector são os de produção.
+const SITE = process.env.TRAMA_SITE ?? 'https://trama.trama-kaiky.workers.dev';
+const MCP = 'https://trama-mcp.trama-kaiky.workers.dev';
 const out = process.argv[2];
 const email = process.argv[3];
 const password = 'Fumaca-' + Date.now() + '!x';
@@ -21,9 +26,17 @@ const password = 'Fumaca-' + Date.now() + '!x';
   const failed = [];
   const results = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 200)));
+  const pageTimes = [];
   page.on('response', (r) => {
     if (r.url().includes('trama-api') && r.status() >= 400)
       failed.push(`${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`);
+  });
+  // Quanto cada mudança da página leva, do pedido ao fim da resposta.
+  page.on('requestfinished', (request) => {
+    if (request.method() === 'POST' && /\/projects\/[^/]+\/page$/.test(request.url())) {
+      const timing = request.timing();
+      if (timing.responseEnd > 0) pageTimes.push(Math.round(timing.responseEnd));
+    }
   });
   const step = async (name, fn) => {
     try {
@@ -36,6 +49,7 @@ const password = 'Fumaca-' + Date.now() + '!x';
   };
   let shareLink = '';
   let mapUrl = '';
+  let pageUrl = '';
 
   await step('cadastro', async () => {
     await page.goto(SITE + '/criar-conta');
@@ -236,6 +250,137 @@ const password = 'Fumaca-' + Date.now() + '!x';
     await page.getByRole('button', { name: 'Sair do foco' }).click();
   });
 
+  await step('página do projeto: tarefas, bolinha e atualização', async () => {
+    await page.goto(SITE + '/');
+    await page
+      .getByRole('button', { name: /Página de projeto/ })
+      .first()
+      .click();
+    await page.waitForURL(/\/p\//, { timeout: 15000 });
+    await page.getByRole('textbox', { name: 'Título da página' }).waitFor({ timeout: 15000 });
+    pageUrl = page.url();
+    const field = page.getByRole('textbox', { name: 'Nova tarefa' });
+    await field.fill('Desenhar o personagem');
+    await field.press('Enter');
+    await field.fill('Fazer a primeira fase');
+    await field.press('Enter');
+    await page.getByRole('checkbox', { name: /Marcar "Desenhar o personagem"/ }).click();
+    await page.getByRole('button', { name: /Feitas/ }).waitFor({ timeout: 10000 });
+    await page
+      .getByRole('textbox', { name: 'Escrever uma atualização' })
+      .fill('Comecei o projeto.');
+    await page.getByRole('button', { name: 'Publicar' }).click();
+    const timeline = page.getByRole('list', { name: 'Linha do tempo' });
+    await timeline.getByText('Comecei o projeto.').waitFor({ timeout: 10000 });
+    // Recarregar mostra o que a API guardou. Antes, espera a fila de mudanças terminar: o topo
+    // sai de "Salvando…" e volta a "Atualizada …".
+    await page
+      .getByRole('status')
+      .filter({ hasText: /^Atualizada/ })
+      .waitFor({ timeout: 20000 });
+    await page.reload();
+    await page.getByText('1 de 2 feitas').waitFor({ timeout: 15000 });
+    await timeline.getByText('Comecei o projeto.').waitFor({ timeout: 10000 });
+  });
+
+  await step('conector MCP: a IA anota na página', async () => {
+    const id = new URL(pageUrl).pathname.split('/')[2];
+    const redirect = 'http://127.0.0.1:8976/callback';
+    const registered = await fetch(MCP + '/oauth/register', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        client_name: 'Teste de fumaca',
+        redirect_uris: [redirect],
+        token_endpoint_auth_method: 'none',
+        grant_types: ['authorization_code', 'refresh_token'],
+        response_types: ['code'],
+      }),
+    }).then((r) => r.json());
+    if (!registered.client_id) throw new Error('registro: ' + JSON.stringify(registered));
+    const verifier = crypto.randomBytes(32).toString('base64url');
+    const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+    const authorize = new URL(MCP + '/authorize');
+    authorize.search = new URLSearchParams({
+      response_type: 'code',
+      client_id: registered.client_id,
+      redirect_uri: redirect,
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+      scope: 'trama:read trama:write',
+      state: 'fumaca',
+    }).toString();
+    // O "aplicativo" não existe de verdade: o retorno é interceptado para pegar o código.
+    let code = '';
+    await page.route('http://127.0.0.1:8976/**', async (route) => {
+      code = new URL(route.request().url()).searchParams.get('code') ?? '';
+      await route.fulfill({ status: 200, contentType: 'text/plain', body: 'ok' });
+    });
+    await page.goto(authorize.toString());
+    await page.getByLabel('Confirme a sua senha').fill(password);
+    await page.screenshot({ path: `${out}/7c-consentimento.png` });
+    await page.getByRole('button', { name: 'Permitir' }).click();
+    await page.waitForURL(/127\.0\.0\.1:8976/, { timeout: 20000 });
+    if (!code) throw new Error('sem o código de autorização');
+    const token = await fetch(MCP + '/oauth/token', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: redirect,
+        client_id: registered.client_id,
+        code_verifier: verifier,
+      }),
+    }).then((r) => r.json());
+    if (!token.access_token) throw new Error('token: ' + JSON.stringify(token).slice(0, 200));
+    // JSON-RPC no /mcp; a resposta pode vir em JSON ou em SSE ("data: {...}").
+    let rpcId = 0;
+    const rpc = async (method, params) => {
+      const response = await fetch(MCP + '/mcp', {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer ' + token.access_token,
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, method, params }),
+      });
+      const text = await response.text();
+      const data = text.includes('data:')
+        ? text
+            .split('\n')
+            .filter((line) => line.startsWith('data:'))
+            .map((line) => line.slice(5).trim())
+            .pop()
+        : text;
+      const message = JSON.parse(data);
+      if (message.error) throw new Error(method + ': ' + JSON.stringify(message.error));
+      return message.result;
+    };
+    await rpc('initialize', {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 'teste-de-fumaca', version: '1.0.0' },
+    });
+    const call = async (name, args) => {
+      const result = await rpc('tools/call', { name, arguments: args });
+      if (result.isError) throw new Error(name + ': ' + JSON.stringify(result.content));
+      return result;
+    };
+    await call('ler_pagina', { id });
+    await call('adicionar_tarefas', { id, tasks: ['Arrumar a colisão do pulo'] });
+    await call('marcar_tarefa', { id, text: 'Fazer a primeira fase', done: true });
+    await call('registrar_atualizacao', { id, text: '## Fase 1\n- Jogável\n- Falta a colisão' });
+    // O site mostra o que a IA anotou, com o nome dela.
+    await page.goto(pageUrl);
+    const timeline = page.getByRole('list', { name: 'Linha do tempo' });
+    await timeline.getByRole('heading', { name: 'Fase 1' }).waitFor({ timeout: 15000 });
+    await page.getByText('Arrumar a colisão do pulo').waitFor({ timeout: 10000 });
+    await page.getByText('2 de 3 feitas').waitFor({ timeout: 10000 });
+    await page.screenshot({ path: `${out}/7b-pagina.png`, fullPage: true });
+  });
+
   await step('estudos', async () => {
     await page.goto(SITE + '/estudos');
     await page.getByRole('button', { name: /Novo caderno/ }).click();
@@ -245,13 +390,19 @@ const password = 'Fumaca-' + Date.now() + '!x';
     await page.screenshot({ path: `${out}/8-estudos.png` });
   });
 
-  await step('agenda com cada evento: fluxo, selo, roteiro e caderno', async () => {
+  await step('agenda com cada evento: fluxo, selo, roteiro, página e caderno', async () => {
     await page.goto(SITE + '/agenda');
     await page.waitForTimeout(3000);
     await page.screenshot({ path: `${out}/9-agenda.png` });
     // Cada evento que o teste gerou, pelo nome (o selo aparece com o texto dele).
     const missing = [];
-    for (const label of ['Fluxo criado', 'Vídeo pronto', 'Roteiro criado', 'Caderno criado']) {
+    for (const label of [
+      'Fluxo criado',
+      'Vídeo pronto',
+      'Roteiro criado',
+      'Página criada',
+      'Caderno criado',
+    ]) {
       try {
         await page.getByText(label, { exact: true }).first().waitFor({ timeout: 10000 });
       } catch {
@@ -269,10 +420,15 @@ const password = 'Fumaca-' + Date.now() + '!x';
       .waitFor({ timeout: 15000 });
     await page.waitForTimeout(2000);
     await page.screenshot({ path: `${out}/10-config.png`, fullPage: true });
+    // A IA está ligada no servidor? (Com a chave de cifragem no Worker, os provedores aparecem.)
+    const ai = page.getByRole('region', { name: 'IA' });
+    const on = (await ai.getByRole('radio').count()) > 0;
+    results.push(`info    IA ${on ? 'ligada' : 'desligada'} no servidor`);
   });
 
   console.log(results.join('\n'));
   console.log('erros do console:', JSON.stringify(errors.slice(0, 8)));
   console.log('respostas da API com erro:', JSON.stringify(failed.slice(0, 12)));
+  console.log('mudanças da página (ms):', JSON.stringify(pageTimes));
   await browser.close();
 })();
