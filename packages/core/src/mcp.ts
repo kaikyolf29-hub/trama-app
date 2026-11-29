@@ -30,9 +30,9 @@ export const mcpScopeLabels: Record<McpScope, string> = {
 
 /** Uma frase sobre o que cada permissão deixa fazer. */
 export const mcpScopeHints: Record<McpScope, string> = {
-  [MCP_SCOPE_READ]: 'Ver os seus projetos, fluxos, roteiros e a Agenda.',
+  [MCP_SCOPE_READ]: 'Ver os seus projetos, páginas, fluxos, roteiros e a Agenda.',
   [MCP_SCOPE_WRITE]:
-    'Criar fluxos, roteiros e aulas e marcar etapas como concluídas. Nunca apaga nada.',
+    'Criar páginas, fluxos, roteiros e aulas, anotar tarefas e atualizações e marcar o que foi feito. Nunca apaga nada.',
 };
 
 /**
