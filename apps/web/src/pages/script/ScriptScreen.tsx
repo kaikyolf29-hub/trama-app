@@ -338,7 +338,8 @@ export function ScriptScreen({ project, api }: { project: ScriptProject; api: Pr
                     void changeStatus(projectStatusSchema.parse(event.target.value))
                   }
                   className={cn(
-                    'cursor-pointer rounded-tag px-2 py-0.5 text-[15px] outline-none focus-visible:outline-2 focus-visible:outline-selection',
+                    // Um selo, como na tela 3 e na propriedade "Status" do Notion: sem a setinha.
+                    'field-sizing-content cursor-pointer appearance-none rounded-tag px-2 py-0.5 text-[15px] outline-none focus-visible:outline-2 focus-visible:outline-selection',
                     statusTone[projectStatus],
                   )}
                 >

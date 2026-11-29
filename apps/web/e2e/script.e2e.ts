@@ -100,6 +100,25 @@ test.describe('roteiro (/p/<id> de um projeto script)', () => {
     ).toBeVisible();
   });
 
+  test('cena sem título: o texto de espera fica na linha do título, ao lado do tempo', async ({
+    page,
+    api,
+    signIn,
+  }) => {
+    await signIn();
+    const script = api.seedScript({ title: 'Cena vazia' });
+    await page.goto(`/p/${script.id}`);
+    const time = page.getByRole('textbox', { name: 'Tempo da cena' }).first();
+    await expect(time).toBeVisible();
+    // O título vazio mostra "Título da cena" por cima dele, sem ocupar uma linha a mais.
+    const wrapper = page.locator('.node-sceneTitle').first();
+    await expect(wrapper).toHaveAttribute('data-placeholder', 'Título da cena');
+    const head = await page.locator('.scene-head').first().boundingBox();
+    const box = await wrapper.boundingBox();
+    expect(head && box && Math.abs(head.y - box.y)).toBeLessThan(2);
+    expect(head && box && Math.abs(head.height - box.height)).toBeLessThan(2);
+  });
+
   test('"Trazer do quadro" e as duas atualizações levam as mudanças de um lado para o outro', async ({
     page,
     api,

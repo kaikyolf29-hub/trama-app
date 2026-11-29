@@ -317,7 +317,7 @@ function ProjectRow({
           onChange={(event) => onStatus(projectStatusSchema.parse(event.target.value))}
           // Um selo, como a propriedade "Status" do Notion: verde quando concluído.
           className={cn(
-            'h-6 max-w-full cursor-pointer appearance-none rounded-full px-2.5 text-[12px] font-medium transition-colors',
+            'field-sizing-content h-6 max-w-full cursor-pointer appearance-none rounded-full px-2.5 text-[12px] font-medium transition-colors',
             'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-selection disabled:cursor-not-allowed',
             project.status === 'done'
               ? 'bg-done-surface text-done-text'

@@ -88,14 +88,27 @@
   white-space: nowrap;
 }
 
-.script-editor .scene-head.is-empty::before {
+/*
+ * Título de cena vazio: o Tiptap marca o invólucro do título (`.node-sceneTitle`, o
+ * `.react-renderer`), não o `.scene-head`. O texto de espera vai por cima do título, na mesma
+ * linha e no mesmo tamanho; sem isto ele caía numa linha própria, acima do tempo.
+ */
+.script-editor .node-sceneTitle.is-empty {
+  position: relative;
+}
+
+.script-editor .node-sceneTitle.is-empty::before {
   position: absolute;
   top: 0;
   left: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
 }
 
-.script-editor .scene-head.is-empty .scene-title {
-  min-width: 11ch;
+.script-editor .node-sceneTitle.is-empty .scene-title {
+  min-width: 7.5em;
 }
 
 /* Blocos embaixo do título. */
