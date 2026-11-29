@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "A janela do Trama só mostra o site; ele não usa nenhuma API do Tauri.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

@@ -110,6 +110,8 @@ describe('origem do site', () => {
     expect(isAllowedOrigin('https://trama.abc.workers.dev', env)).toBe(true);
     expect(isAllowedOrigin('https://pr-12-trama.abc.workers.dev', env)).toBe(true);
     expect(isAllowedOrigin('http://localhost:5173', {})).toBe(true);
+    expect(isAllowedOrigin('tauri://localhost', {})).toBe(true);
+    expect(isAllowedOrigin('http://tauri.localhost', {})).toBe(true);
   });
 
   it('recusa o resto', () => {

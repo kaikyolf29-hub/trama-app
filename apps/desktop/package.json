@@ -1,0 +1,24 @@
+{
+  "name": "@trama/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "App de computador do Trama (Tauri 2): o mesmo site, empacotado, com a mesma conta.",
+  "type": "module",
+  "scripts": {
+    "app:dev": "tauri dev",
+    "app:bundle": "tauri build",
+    "app:icon": "tsx scripts/icon-svg.tsx > src-tauri/icons/logo.svg && rsvg-convert -w 1024 -h 1024 src-tauri/icons/logo.svg -o src-tauri/icons/logo-1024.png && tauri icon src-tauri/icons/logo-1024.png",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.6",
+    "@trama/ui": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsx": "^4.23.15",
+    "@types/node": "^24.10.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "catalog:"
+  }
+}

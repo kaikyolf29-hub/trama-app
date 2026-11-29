@@ -1,0 +1,75 @@
+name: App de computador
+
+# Gera os instaladores do app de computador (etapa 4.3) e os anexa a um rascunho de release.
+# Não roda em todo push (os runners de macOS gastam 10x mais minutos): só à mão ou com uma tag
+# `app-v*` (ex.: app-v0.1.0). Sem assinatura paga: o Windows e o macOS avisam que o app é de
+# um desenvolvedor não identificado (docs/DEPLOY.md, "App de computador").
+on:
+  workflow_dispatch:
+  push:
+    tags: ['app-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  bundle:
+    name: Instalador (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            args: ''
+          - name: macOS (Apple)
+            os: macos-latest
+            args: '--target aarch64-apple-darwin'
+          - name: macOS (Intel)
+            os: macos-latest
+            args: '--target x86_64-apple-darwin'
+          - name: Linux
+            os: ubuntu-22.04
+            args: ''
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: Bibliotecas do Linux
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - name: Instalar dependências
+        run: pnpm install --frozen-lockfile
+
+      # O site do app é construído pelo `beforeBuildCommand` do tauri.conf.json (modo desktop).
+      - name: Montar o app e o rascunho da release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: apps/desktop
+          tauriScript: pnpm exec tauri
+          args: ${{ matrix.args }}
+          tagName: ${{ startsWith(github.ref, 'refs/tags/app-v') && github.ref_name || format('app-dev-{0}', github.run_number) }}
+          releaseName: 'Trama para computador ${{ github.ref_name }}'
+          releaseBody: 'Instaladores do app de computador do Trama. Veja docs/DEPLOY.md, "App de computador".'
+          releaseDraft: true
+          prerelease: true
