@@ -5,9 +5,9 @@ import type {
   ProjectStatus,
   ProjectSummary,
   ProjectVersion,
-  ScriptContent,
   SaveProjectRequest,
   SaveProjectResponse,
+  ScriptContent,
   UpdateProjectRequest,
 } from '@trama/core';
 
@@ -24,6 +24,12 @@ export interface StoredProject {
   content: unknown;
 }
 
+/** O que se cria: fluxo (o site) ou roteiro e caderno (o conector MCP). */
+export type NewProject =
+  | { kind: 'flow'; title: string; content: FlowContent }
+  | { kind: 'script'; title: string; content: ScriptContent }
+  | { kind: 'notebook'; title: string; content: NotebookContent };
+
 /**
  * Onde os projetos moram, do ponto de vista das rotas. A versão de verdade fala com o
  * Supabase usando o token da pessoa (a RLS decide o que ela vê); os testes usam uma em memória.
@@ -32,13 +38,8 @@ export interface StoredProject {
 export interface ProjectStore {
   list(): Promise<ProjectSummary[]>;
   get(id: string): Promise<StoredProject | null>;
-  /** Fluxo e roteiro entram por `POST /projects`; os cadernos de Estudos, por `POST /notebooks`. */
-  create(
-    input:
-      | { kind: 'flow'; title: string; content: FlowContent }
-      | { kind: 'script'; title: string; content: ScriptContent }
-      | { kind: 'notebook'; title: string; content: NotebookContent },
-  ): Promise<StoredProject>;
+  /** Fluxo e roteiro (o site e o MCP) e caderno (o MCP; o site cria pelo `POST /notebooks`). */
+  create(input: NewProject): Promise<StoredProject>;
   /** Todos os projetos de um tipo, com o conteúdo (a lista de cadernos do Estudos). */
   listByKind(kind: ProjectKind): Promise<StoredProject[]>;
   /** Só o tipo do projeto (o `PUT` precisa dele para validar o conteúdo sem ler o conteúdo). */
