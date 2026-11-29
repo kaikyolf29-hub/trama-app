@@ -224,6 +224,28 @@ test.describe('quadro de exemplo', () => {
   });
 });
 
+test.describe('interface oculta', () => {
+  test('Ctrl+. deixa só o quadro; o botão do canto e o Esc trazem as barras de volta', async ({
+    page,
+  }) => {
+    await page.goto('/exemplo');
+    await board.ready(page);
+    const tools = page.getByRole('toolbar', { name: 'Ferramentas' });
+    await expect(tools).toBeVisible();
+    await page.keyboard.press('Control+.');
+    await expect(tools).toBeHidden();
+    await expect(page.locator('.react-flow__minimap')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Apresentar' })).toBeHidden();
+    await expect(board.nodes(page).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Mostrar interface' }).click();
+    await expect(tools).toBeVisible();
+    await page.getByRole('button', { name: 'Ocultar interface' }).click();
+    await expect(tools).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(tools).toBeVisible();
+  });
+});
+
 test.describe('molduras soltas, como no Miro', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/exemplo');

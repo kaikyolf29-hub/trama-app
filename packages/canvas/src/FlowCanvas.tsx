@@ -11,11 +11,13 @@ import {
   AiIcon,
   ArrowIcon,
   FrameIcon,
+  HideIcon,
   ImageIcon,
   OrderIcon,
   PanIcon,
   SelectIcon,
   ShapeIcon,
+  ShowIcon,
   StickyIcon,
   TextIcon,
   VideoIcon,
@@ -215,6 +217,8 @@ function Canvas({
   // O fluxo que está sendo apresentado (uma foto): enquanto houver, o modo aula está aberto.
   const [presenting, setPresenting] = useState<FlowContent | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
+  // Interface oculta (Ctrl+.): só o quadro, para gravar uma aula ou mostrar ao vivo.
+  const [chromeHidden, setChromeHidden] = useState(false);
   const reactFlow = useReactFlow<CanvasNode, CanvasEdge>();
   // O conteúdo do fluxo fica numa ref: os eventos leem e gravam sem esperar uma renderização.
   const content = useRef(flow);
@@ -398,6 +402,23 @@ function Canvas({
     setPresenting(current().flow);
   }, [current]);
   const exitPresent = useCallback(() => setPresenting(null), []);
+
+  /** Esconde barras, minimapa e zoom (e tira a seleção): fica só o quadro. */
+  const hideChrome = useCallback(() => {
+    setChromeHidden(true);
+    setNodes((current) =>
+      current.map((node) => (node.selected ? { ...node, selected: false } : node)),
+    );
+    setEdges((current) =>
+      current.map((edge) => (edge.selected ? { ...edge, selected: false } : edge)),
+    );
+    setOrderOpen(false);
+    setLinkOpen(false);
+    setMenu(null);
+    setEditingId(null);
+    setNotice('Interface oculta. Ctrl+. ou o botão no canto mostram de novo.');
+  }, []);
+  const showChrome = useCallback(() => setChromeHidden(false), []);
   const toggleOrder = useCallback(() => setOrderOpen((open) => !open), []);
 
   const removeNode = useCallback(
@@ -797,8 +818,21 @@ function Canvas({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (presenting || isTyping(event.target)) return;
+      // Ctrl+. (ou Ctrl+\\) esconde e mostra a interface; Esc também mostra. Vale no link só para
+      // leitura também.
+      if ((event.ctrlKey || event.metaKey) && (event.key === '.' || event.key === '\\')) {
+        event.preventDefault();
+        if (chromeHidden) showChrome();
+        else hideChrome();
+        return;
+      }
+      if (chromeHidden && event.key === 'Escape') {
+        showChrome();
+        return;
+      }
       // No modo aula as teclas são dele (setas, Esc): o editor por baixo fica quieto.
-      if (readOnly || presenting || isTyping(event.target)) return;
+      if (readOnly) return;
       // Ctrl no Windows e no Linux, Cmd no Mac (docs/PLAN.md, "Interações").
       if (event.ctrlKey || event.metaKey) {
         const key = event.key.toLowerCase();
@@ -840,7 +874,19 @@ function Canvas({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [undo, redo, duplicate, group, grow, presenting, readOnly, reactFlow]);
+  }, [
+    undo,
+    redo,
+    duplicate,
+    group,
+    grow,
+    presenting,
+    readOnly,
+    reactFlow,
+    chromeHidden,
+    hideChrome,
+    showChrome,
+  ]);
 
   // O aviso some sozinho depois de alguns segundos.
   useEffect(() => {
@@ -873,6 +919,7 @@ function Canvas({
     return {
       editingId: readOnly ? null : editingId,
       soleSelectedId: readOnly ? null : soleSelectedId,
+      quiet: chromeHidden,
       startEditing: readOnly ? nothing : setEditingId,
       stopEditing: () => setEditingId(null),
       updateBlock: readOnly ? nothing : updateBlock,
@@ -890,6 +937,7 @@ function Canvas({
     readOnly,
     editingId,
     soleSelectedId,
+    chromeHidden,
     updateBlock,
     updateFrame,
     updateArrow,
@@ -1055,12 +1103,12 @@ function Canvas({
             bgColor={colors.canvas}
           />
           <GuideLines guides={guides} />
-          {topLeft && (
+          {topLeft && !chromeHidden && (
             <Panel position="top-left" className={PANEL}>
               {topLeft}
             </Panel>
           )}
-          {topRight && (
+          {topRight && !chromeHidden && (
             <Panel position="top-right" className={PANEL}>
               <Slot content={topRight} controls={controls} />
             </Panel>
@@ -1076,7 +1124,7 @@ function Canvas({
               />
             </Panel>
           )}
-          {!readOnly && (
+          {!readOnly && !chromeHidden && (
             <Panel position="center-left" className={PANEL}>
               <div className="relative">
                 <Tools
@@ -1109,22 +1157,42 @@ function Canvas({
             </Panel>
           )}
           {menu && <BoardMenu menu={menu} handlers={menuHandlers} onClose={closeMenu} />}
-          <MiniMap
-            position="bottom-right"
-            pannable
-            zoomable
-            ariaLabel="Minimapa"
-            bgColor={colors.floating}
-            maskColor={colors.overlay}
-            nodeColor={colors.hover}
-            nodeStrokeWidth={0}
-            nodeBorderRadius={3}
-            className="m-4! mb-16!"
-            style={{ borderRadius: 10, border: `1px solid ${colors.border}` }}
-          />
-          <Panel position="bottom-right" className={PANEL}>
-            <ZoomControls />
-          </Panel>
+          {chromeHidden ? (
+            // Só o botão de voltar, discreto num canto (no celular não há Ctrl+.).
+            <Panel position="bottom-right" className={PANEL}>
+              <button
+                type="button"
+                aria-label="Mostrar interface"
+                title="Mostrar interface (Ctrl+.)"
+                onClick={showChrome}
+                className={cn(
+                  'flex size-9 items-center justify-center text-text opacity-50 transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-selection',
+                  floatingPanel,
+                )}
+              >
+                <ShowIcon size={16} aria-hidden />
+              </button>
+            </Panel>
+          ) : (
+            <>
+              <MiniMap
+                position="bottom-right"
+                pannable
+                zoomable
+                ariaLabel="Minimapa"
+                bgColor={colors.floating}
+                maskColor={colors.overlay}
+                nodeColor={colors.hover}
+                nodeStrokeWidth={0}
+                nodeBorderRadius={3}
+                className="m-4! mb-16!"
+                style={{ borderRadius: 10, border: `1px solid ${colors.border}` }}
+              />
+              <Panel position="bottom-right" className={PANEL}>
+                <ZoomControls onHide={hideChrome} />
+              </Panel>
+            </>
+          )}
         </ReactFlow>
       </div>
       {presenting && (
@@ -1438,7 +1506,7 @@ function Tools({
   );
 }
 
-function ZoomControls() {
+function ZoomControls({ onHide }: { onHide: () => void }) {
   const { zoomIn, zoomOut, fitView } = useReactFlow();
   const { zoom } = useViewport();
   const button =
@@ -1467,6 +1535,17 @@ function ZoomControls() {
       <span className="mx-1 h-4 w-px bg-border" aria-hidden />
       <button type="button" className={button} onClick={() => void fitView(FIT_VIEW)}>
         Ajustar
+      </button>
+      <span className="mx-1 h-4 w-px bg-border" aria-hidden />
+      <button
+        type="button"
+        aria-label="Ocultar interface"
+        aria-keyshortcuts="Control+."
+        title="Ocultar interface (Ctrl+.)"
+        className={button}
+        onClick={onHide}
+      >
+        <HideIcon size={14} aria-hidden />
       </button>
     </div>
   );

@@ -172,6 +172,7 @@ function PresenterView({ flow, title, media, onExit }: PresenterProps) {
     () => ({
       editingId: null,
       soleSelectedId: null,
+      quiet: true,
       startEditing: noop,
       stopEditing: noop,
       // Só leitura: marcar uma etapa na aula não muda o fluxo.
