@@ -1,5 +1,6 @@
 import { cn } from '@trama/ui';
 import { useId, type ReactNode } from 'react';
+import { sectionAnchor } from './anchors';
 
 interface SectionProps {
   title: string;
@@ -9,23 +10,26 @@ interface SectionProps {
   disabled?: boolean;
 }
 
-/** Um bloco da tela de Configurações: título, explicação e o conteúdo. */
+/**
+ * Uma seção das Configurações, como as do Notion: o título com uma linha embaixo, a explicação e
+ * o conteúdo, sem caixa em volta. O id vem do título, para o menu da esquerda levar até ela.
+ */
 export function Section({ title, description, children, disabled }: SectionProps) {
   const id = useId();
   return (
     <section
+      id={sectionAnchor(title)}
       aria-labelledby={id}
       aria-disabled={disabled || undefined}
-      className={cn(
-        'rounded-block border border-border-subtle bg-surface p-6',
-        disabled && 'opacity-60',
-      )}
+      className={cn('flex scroll-mt-8 flex-col', disabled && 'opacity-60')}
     >
-      <h2 id={id} className="text-[17px] font-semibold text-text-strong">
-        {title}
-      </h2>
-      {description && <p className="mt-1 text-sm text-text-muted">{description}</p>}
-      <div className="mt-5">{children}</div>
+      <div className="border-b border-border-subtle pb-3">
+        <h2 id={id} className="text-[16px] font-semibold text-text-strong">
+          {title}
+        </h2>
+        {description && <p className="mt-1 text-[14px] text-text-muted">{description}</p>}
+      </div>
+      <div className="pt-5">{children}</div>
     </section>
   );
 }

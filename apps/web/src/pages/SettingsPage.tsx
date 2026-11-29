@@ -10,6 +10,7 @@ import { useServices } from '../services';
 import { AppSidebar } from './AppSidebar';
 import { AiSection } from './settings/AiSection';
 import { ConnectorsSection } from './settings/ConnectorsSection';
+import { SettingsNav, type SettingsNavGroup } from './settings/SettingsNav';
 import {
   AccountSection,
   EmailPreferencesSection,
@@ -21,7 +22,10 @@ import {
 type Load =
   { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; profile: Profile };
 
-/** Configurações (etapa 2.5): conta, e-mail, senha, fuso e e-mails do Trama. */
+/**
+ * Configurações (etapa 2.5): conta, e-mail, senha, fuso, e-mails do Trama, IA e conectores. Como
+ * no Notion: um menu à esquerda com os grupos e as seções numa coluna só, sem caixas.
+ */
 export function SettingsPage() {
   const { user, client } = useAuth();
   const { account, ai, connectors } = useServices();
@@ -29,8 +33,8 @@ export function SettingsPage() {
   return (
     <div className="min-h-dvh bg-page md:flex">
       <AppSidebar email={user?.email} onSignOut={() => void client.signOut()} current="settings" />
-      <main className="mx-auto flex min-w-0 max-w-[720px] flex-1 flex-col gap-6 px-4 py-10 sm:px-8 md:px-12 md:py-16">
-        <h1 className="text-4xl font-bold text-text-strong">Configurações</h1>
+      <main className="mx-auto flex w-full min-w-0 max-w-[1040px] flex-1 flex-col gap-8 px-4 py-10 sm:px-8 md:px-12 md:py-16">
+        <h1 className="text-[32px] leading-tight font-bold text-text-strong">Configurações</h1>
         {account ? (
           <SettingsBody api={account} ai={ai} connectors={connectors} />
         ) : (
@@ -103,15 +107,26 @@ function SettingsBody({
     api,
     onProfile: (profile: Profile) => setLoad({ kind: 'ready', profile }),
   };
+  const integrations = [ai ? 'IA' : null, connectors ? 'Conectores' : null].filter(
+    (title): title is string => title !== null,
+  );
+  const groups: SettingsNavGroup[] = [
+    { title: 'Minha conta', items: ['Conta', 'E-mail', 'Senha'] },
+    { title: 'Preferências', items: ['Fuso horário', 'E-mails do Trama'] },
+    ...(integrations.length > 0 ? [{ title: 'Integrações', items: integrations }] : []),
+  ];
   return (
-    <>
-      <AccountSection {...shared} />
-      <EmailSection />
-      <PasswordSection />
-      <TimeZoneSection {...shared} />
-      <EmailPreferencesSection {...shared} />
-      {ai ? <AiSection api={ai} /> : null}
-      {connectors ? <ConnectorsSection api={connectors} /> : null}
-    </>
+    <div className="flex gap-12">
+      <SettingsNav groups={groups} />
+      <div className="flex max-w-[640px] min-w-0 flex-1 flex-col gap-12">
+        <AccountSection {...shared} />
+        <EmailSection />
+        <PasswordSection />
+        <TimeZoneSection {...shared} />
+        <EmailPreferencesSection {...shared} />
+        {ai ? <AiSection api={ai} /> : null}
+        {connectors ? <ConnectorsSection api={connectors} /> : null}
+      </div>
+    </div>
   );
 }

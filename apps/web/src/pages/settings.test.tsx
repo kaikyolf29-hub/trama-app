@@ -60,6 +60,30 @@ describe('Configurações: a tela', () => {
     expect(await section('IA').findByRole('radio', { name: /Claude/ })).toBeDefined();
   });
 
+  it('o menu da esquerda agrupa as seções, aponta para elas e marca a escolhida', async () => {
+    renderSettings();
+    await screen.findByRole('region', { name: 'Conta' });
+    const menu = within(screen.getByRole('navigation', { name: 'Seções das configurações' }));
+    expect(menu.getByText('Minha conta')).toBeDefined();
+    expect(menu.getByText('Integrações')).toBeDefined();
+    expect(menu.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '#conta',
+      '#e-mail',
+      '#senha',
+      '#fuso-horario',
+      '#e-mails-do-trama',
+      '#ia',
+    ]);
+    // Cada âncora existe e é a própria seção.
+    expect(document.getElementById('fuso-horario')).toBe(
+      screen.getByRole('region', { name: 'Fuso horário' }),
+    );
+    expect(menu.getByRole('link', { name: 'Conta' }).getAttribute('aria-current')).toBe('location');
+    fireEvent.click(menu.getByRole('link', { name: 'Senha' }));
+    expect(menu.getByRole('link', { name: 'Senha' }).getAttribute('aria-current')).toBe('location');
+    expect(menu.getByRole('link', { name: 'Conta' }).getAttribute('aria-current')).toBeNull();
+  });
+
   it('o item da barra lateral leva do Início às Configurações', async () => {
     const { history } = renderSettings({ path: '/' });
     fireEvent.click((await screen.findAllByRole('link', { name: 'Configurações' }))[0]!);
