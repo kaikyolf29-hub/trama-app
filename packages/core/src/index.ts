@@ -26,3 +26,4 @@ export * from './ai-layout';
 export * from './ai-script';
 export * from './mcp';
 export * from './mcp-tools';
+export * from './share';

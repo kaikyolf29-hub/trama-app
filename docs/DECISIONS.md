@@ -401,3 +401,8 @@ Não apague: escreva uma linha nova dizendo o que substitui.
 ## 29 nov 2026 — Buscar e Templates
 
 - 2026-11-29 · **"Buscar" abre uma busca (o item da barra lateral, ou Ctrl+K / Cmd+K em qualquer tela com a barra) que procura fluxos, roteiros e cadernos pelo nome, sem ligar para acento nem maiúscula, com todas as palavras em qualquer ordem; o caderno abre em Estudos e o resto em `/p/<id>`. "Templates" virou a página `/modelos`, com os modelos de início e o que vem dentro de cada um ("8 blocos · 2 molduras · 4 passos da aula"); criar a partir dela é o mesmo do Início (`useStartTemplate`).** Motivo: os dois itens estavam "em breve" na barra lateral (tela 4); a busca usa a lista de projetos que a API já dá, sem rota nova.
+
+## Etapa 4.1 — Exportar PNG e PDF, link só para leitura
+
+- 2026-11-29 · **O link só para leitura é um token por projeto (64 caracteres hexadecimais aleatórios, gerado pelo banco), em `/s/<token>`, só para fluxos. Quem tem o link vê o quadro sem entrar e sem editar; desligar apaga o token, e ligar de novo gera outro. O contrato está em `packages/core/src/share.ts` (`projectShareResponseSchema` para `GET`, `POST` e `DELETE /projects/:id/share`; `sharedFlowSchema` para o `GET /share/:token` público, que devolve só título, conteúdo e data).** Motivo: o mínimo para mostrar o quadro, sem expor id, dona nem histórico; um token novo a cada vez deixa revogar um link vazado.
+- 2026-11-29 · **O arquivo exportado tem o nome do projeto sem acento e sem os caracteres que os sistemas de arquivo recusam, com até 80 letras (`exportFileName`).** Motivo: o mesmo nome em Windows, macOS e Linux.
