@@ -56,6 +56,9 @@ describe('tela de consentimento do conector', () => {
     const write = screen.getByRole('switch', { name: 'Escrita' });
     expect(write.getAttribute('aria-checked')).toBe('true');
     expect(screen.getByText(/Nunca apaga nada/)).toBeDefined();
+    // O uso principal do conector: a IA anota nas páginas.
+    expect(screen.getByText(/as suas páginas, fluxos, roteiros e estudos/)).toBeDefined();
+    expect(screen.getByText(/anotar tarefas e atualizações/)).toBeDefined();
     expect(screen.getByLabelText('Confirme a sua senha')).toHaveProperty('type', 'password');
   });
 
