@@ -13,6 +13,7 @@ import { PageMessage as Message } from './PageMessage';
 import { SaveIndicator } from './SaveIndicator';
 import { ShareMenu } from './share/ShareMenu';
 import { TidyDialog } from './tidy/TidyDialog';
+import { PageScreen } from './page/PageScreen';
 import { ScriptScreen } from './script/ScriptScreen';
 
 type Loaded =
@@ -75,9 +76,9 @@ export function ProjectPage() {
   if (project.kind === 'notebook') {
     return <Navigate to="/estudos/$notebookId" params={{ notebookId: project.id }} replace />;
   }
-  // A tela da página de projeto chega no PR dela; até lá, só um aviso.
-  if (project.kind === 'page')
-    return <Message>Esta página abre na próxima versão do Trama.</Message>;
+  if (project.kind === 'page') {
+    return <PageScreen key={project.id} project={project} api={projects} />;
+  }
   return <ProjectBoard key={project.id} project={project} api={projects} />;
 }
 

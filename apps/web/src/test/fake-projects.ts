@@ -1,9 +1,16 @@
 import {
+  applyPageOperation,
   createEmptyFlow,
+  createEmptyPage,
   createEmptyScript,
   flowContentSchema,
+  pageContentSchema,
+  pageOperationSchema,
+  PageOperationError,
   scriptContentSchema,
   type CreateAnyProjectRequest,
+  type PageOperationInput,
+  type PageProject,
   type Project,
   type SaveProjectRequest,
   type SaveScriptRequest,
@@ -13,7 +20,7 @@ import {
 import { vi } from 'vitest';
 import { ApiError, type ProjectsApi } from '../api/projects-api';
 
-type Operation = 'list' | 'create' | 'update' | 'remove' | 'save';
+type Operation = 'list' | 'create' | 'update' | 'remove' | 'save' | 'page';
 
 /** API de projetos em memória para os testes das telas. */
 export function createFakeProjects(initial: Project[] = []) {
@@ -21,6 +28,7 @@ export function createFakeProjects(initial: Project[] = []) {
   /** Gravações de fluxos e de roteiros, separadas para cada teste enxergar o tipo certo. */
   const saves: { id: string; request: SaveProjectRequest }[] = [];
   const scriptSaves: { id: string; request: SaveScriptRequest }[] = [];
+  const pageOps: { id: string; operation: PageOperationInput }[] = [];
   const failures = new Map<Operation, string>();
   let counter = 0;
   // Sempre a partir de agora, para o que for editado aqui ficar mais recente que os projetos de teste.
@@ -75,7 +83,7 @@ export function createFakeProjects(initial: Project[] = []) {
     create: vi.fn((request: CreateAnyProjectRequest) => {
       const error = failure('create');
       if (error) return Promise.reject(error);
-      // O site cria cadernos pelo POST /notebooks; aqui, só fluxo e roteiro.
+      // O site cria cadernos pelo POST /notebooks; aqui, fluxo, roteiro e página.
       if (request.kind === 'notebook') return Promise.reject(new ApiError('Pedido inválido.', 400));
       const at = now();
       const base = {
@@ -88,21 +96,29 @@ export function createFakeProjects(initial: Project[] = []) {
         updatedAt: at,
       };
       const project: Project =
-        request.kind === 'script'
+        request.kind === 'page'
           ? {
               ...base,
-              kind: 'script',
+              kind: 'page',
               content: request.content
-                ? scriptContentSchema.parse(request.content)
-                : createEmptyScript(),
+                ? pageContentSchema.parse(request.content)
+                : createEmptyPage(),
             }
-          : {
-              ...base,
-              kind: 'flow',
-              content: request.content
-                ? flowContentSchema.parse(request.content)
-                : createEmptyFlow(),
-            };
+          : request.kind === 'script'
+            ? {
+                ...base,
+                kind: 'script',
+                content: request.content
+                  ? scriptContentSchema.parse(request.content)
+                  : createEmptyScript(),
+              }
+            : {
+                ...base,
+                kind: 'flow',
+                content: request.content
+                  ? flowContentSchema.parse(request.content)
+                  : createEmptyFlow(),
+              };
       projects.set(project.id, project);
       return Promise.resolve(project);
     }),
@@ -136,6 +152,34 @@ export function createFakeProjects(initial: Project[] = []) {
         overwrote: request.baseRevision !== project.revision,
       });
     }),
+    pageOperation: vi.fn((id: string, operation: PageOperationInput) => {
+      const error = failure('page');
+      if (error) return Promise.reject(error);
+      const project = projects.get(id);
+      if (!project) return Promise.reject(new ApiError('Projeto não encontrado.', 404));
+      if (project.kind !== 'page') {
+        return Promise.reject(new ApiError('Este projeto não é uma página.', 400));
+      }
+      pageOps.push({ id, operation });
+      try {
+        const current = pageContentSchema.parse(project.content);
+        const content = applyPageOperation(current, pageOperationSchema.parse(operation), {
+          now: now(),
+          author: { kind: 'person', name: 'Você' },
+        });
+        const saved: PageProject =
+          content === current
+            ? project
+            : { ...project, content, revision: project.revision + 1, updatedAt: now() };
+        projects.set(id, saved);
+        return Promise.resolve(saved);
+      } catch (failed) {
+        if (failed instanceof PageOperationError) {
+          return Promise.reject(new ApiError(failed.message, 409));
+        }
+        throw failed;
+      }
+    }),
   };
 
   return {
@@ -151,6 +195,21 @@ export function createFakeProjects(initial: Project[] = []) {
     projects,
     saves,
     scriptSaves,
+    /** As operações de página recebidas, na ordem. */
+    pageOps,
+    /**
+     * Uma mudança feita "por fora" (a IA pelo conector), como no servidor: sobe a revisão sem
+     * passar pela tela. Serve para testar a página se atualizando sozinha.
+     */
+    external(id: string, operation: PageOperationInput) {
+      const project = projects.get(id);
+      if (project?.kind !== 'page') throw new Error('sem a página');
+      const content = applyPageOperation(project.content, pageOperationSchema.parse(operation), {
+        now: now(),
+        author: { kind: 'ai', name: 'Claude Code' },
+      });
+      projects.set(id, { ...project, content, revision: project.revision + 1, updatedAt: now() });
+    },
     /** A próxima chamada da operação falha com esta mensagem (só uma vez). */
     failNext(operation: Operation, message: string) {
       failures.set(operation, message);

@@ -6,6 +6,7 @@ export function templateContents(template: ProjectTemplate): string {
     const scenes = template.content().scenes.length;
     return scenes === 1 ? '1 cena' : `${String(scenes)} cenas`;
   }
+  if (template.kind === 'page') return 'Tarefas e atualizações';
   const flow = template.content();
   const parts: string[] = [];
   const count = (n: number, one: string, many: string) =>
