@@ -118,11 +118,12 @@ describe('FlowCanvas', () => {
       if (!element) throw new Error('Sem o fundo do quadro.');
       return element;
     };
-    // Com a seleção por arrasto ligada, o React Flow lê o clique no fundo pelo ponteiro.
+    // Arrastar no fundo move o quadro; o clique (sem arrastar) chega como clique.
     const clickPane = (clientX: number, clientY: number) => {
       const init = { button: 0, isPrimary: true, pointerId: 1, clientX, clientY };
       fireEvent.pointerDown(pane(), init);
       fireEvent.pointerUp(pane(), init);
+      fireEvent.click(pane(), init);
     };
 
     it('a tecla N escolhe a nota adesiva e o clique cria a nota, já em edição', () => {
@@ -340,6 +341,7 @@ describe('FlowCanvas', () => {
       if (!pane) throw new Error('Sem o fundo do quadro.');
       fireEvent.pointerDown(pane, init);
       fireEvent.pointerUp(pane, init);
+      fireEvent.click(pane, init);
       expect(last().blocks.at(-1)?.type).toBe('checklist');
       expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Etapa 1' }));
     });
@@ -372,6 +374,7 @@ describe('FlowCanvas', () => {
       const init = { button: 0, isPrimary: true, pointerId: 1, clientX: 600, clientY: 400 };
       fireEvent.pointerDown(pane, init);
       fireEvent.pointerUp(pane, init);
+      fireEvent.click(pane, init);
       expect(screen.queryByRole('textbox', { name: /Vídeo do YouTube/ })).toBeNull();
     });
 

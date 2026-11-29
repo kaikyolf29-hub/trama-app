@@ -39,6 +39,53 @@ test.describe('quadro de exemplo', () => {
     );
   });
 
+  test('arrastar no vazio move o quadro, sem criar nem selecionar nada', async ({ page }) => {
+    const viewport = page.locator('.react-flow__viewport');
+    const transform = () => viewport.evaluate((el) => (el as HTMLElement).style.transform);
+    const before = await transform();
+    await board.drag(page, EMPTY_SPOT, { x: EMPTY_SPOT.x - 300, y: EMPTY_SPOT.y - 200 });
+    await expect.poll(transform).not.toBe(before);
+    await expect(board.nodes(page)).toHaveCount(NODES);
+    await expect(page.locator('.react-flow__node.selected')).toHaveCount(0);
+  });
+
+  test('Shift + arrastar desenha a caixa e seleciona os blocos de dentro', async ({ page }) => {
+    await page.keyboard.down('Shift');
+    await board.drag(page, EMPTY_SPOT, { x: 300, y: 150 });
+    await page.keyboard.up('Shift');
+    await expect(page.locator('.react-flow__node.selected').first()).toBeVisible();
+  });
+
+  test('com o dedo, arrastar no vazio também move o quadro', async ({ browser }) => {
+    const context = await browser.newContext({
+      hasTouch: true,
+      viewport: { width: 390, height: 844 },
+    });
+    const phone = await context.newPage();
+    await phone.goto('/exemplo');
+    await board.ready(phone);
+    const viewport = phone.locator('.react-flow__viewport');
+    const transform = () => viewport.evaluate((el) => (el as HTMLElement).style.transform);
+    const before = await transform();
+    const pane = await phone.locator('.react-flow__pane').boundingBox();
+    if (!pane) throw new Error('sem o fundo do quadro');
+    const start = { x: pane.x + pane.width - 20, y: pane.y + pane.height - 120 };
+    // Um dedo arrastando: toque, movimento e soltar, pelo protocolo de toque do Chromium.
+    const cdp = await context.newCDPSession(phone);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number, y: number) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }],
+      });
+    await touch('touchStart', start.x, start.y);
+    for (let step = 1; step <= 10; step++) {
+      await touch('touchMove', start.x - step * 15, start.y - step * 10);
+    }
+    await touch('touchEnd', 0, 0);
+    await expect.poll(transform).not.toBe(before);
+    await context.close();
+  });
+
   test('clique duplo no bloco edita o texto', async ({ page }) => {
     const note = board.node(page, 'ideia-erros');
     await expect(note).toContainText('Erros que todo iniciante comete');

@@ -141,6 +141,8 @@ export interface CanvasControls {
 const PANEL = 'm-4!';
 const CONNECTION_LINE_STYLE = { stroke: colors.selection, strokeWidth: 1.5 };
 const MULTI_SELECT_KEYS = ['Shift', 'Meta', 'Control'];
+/** Segurar para arrastar uma caixa de seleção (sem ela, arrastar no vazio move o quadro). */
+const SELECTION_KEY = 'Shift';
 const DELETE_KEYS = ['Backspace', 'Delete'];
 /** A imagem exportada: margem em volta do quadro, resolução em dobro e lado máximo em px. */
 const CAPTURE_MARGIN = 64;
@@ -909,7 +911,9 @@ function Canvas({
           nodesConnectable={!readOnly}
           elementsSelectable={!readOnly}
           multiSelectionKeyCode={MULTI_SELECT_KEYS}
-          selectionKeyCode={null}
+          // Como no Miro: arrastar no vazio move o quadro (mouse ou um dedo); Shift + arrastar
+          // faz a caixa de seleção.
+          selectionKeyCode={readOnly ? null : SELECTION_KEY}
           deleteKeyCode={presenting || readOnly ? null : DELETE_KEYS}
           connectionMode={ConnectionMode.Loose}
           snapToGrid
@@ -918,8 +922,10 @@ function Canvas({
           fitViewOptions={FIT_VIEW}
           minZoom={0.1}
           maxZoom={4}
-          panOnDrag={panning || readOnly ? true : [1, 2]}
-          selectionOnDrag={!panning && !readOnly}
+          panOnDrag
+          selectionOnDrag={false}
+          // Um tremido de até 4 px ainda é clique (criar um bloco), não arrasto.
+          paneDragThreshold={4}
           panOnScroll={false}
           zoomOnScroll
           zoomOnPinch
