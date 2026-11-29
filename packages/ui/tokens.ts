@@ -76,9 +76,10 @@ export const textColors = {
   pink: noteColors.pink.fg,
 } as const satisfies Record<TextColor, string>;
 
-/** Fontes: Inter na interface, Lora em títulos e na opção serifada. */
+/** Fontes: a do sistema na interface (como no Notion), Lora em títulos e na opção serifada. */
 export const fonts = {
-  sans: '"Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif',
+  // A fonte do sistema, como no Notion: Segoe UI no Windows, SF no Mac, Roboto no Android.
+  sans: 'ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", Helvetica, Arial, sans-serif',
   serif: '"Lora Variable", Lora, Georgia, "Times New Roman", serif',
   mono: '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace',
   hand: '"Caveat Variable", Caveat, "Segoe Print", "Bradley Hand", cursive',
