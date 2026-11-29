@@ -310,8 +310,8 @@ describe('Falar e organizar: inserir', () => {
     await waitFor(() => expect(history.location.pathname).toBe(`/p/${project.id}`));
   });
 
-  it('roteiro: mostra as cenas e "Criar roteiro" cria um projeto roteiro com elas', async () => {
-    const { projects, ai } = renderVoice();
+  it('roteiro: mostra as cenas e "Criar roteiro" cria um roteiro com elas e o abre', async () => {
+    const { projects, ai, history } = renderVoice();
     fireEvent.click(await screen.findByRole('button', { name: 'Roteiro' }));
     await organize();
     const preview = await screen.findByTestId('script-preview');
@@ -320,10 +320,7 @@ describe('Falar e organizar: inserir', () => {
     expect(ai.state.organized[0]?.format).toBe('script');
 
     fireEvent.click(screen.getByRole('button', { name: 'Criar roteiro' }));
-    expect(
-      await screen.findByText(/Roteiro “O gato sem memória: apresentando o jogo” criado/),
-    ).toBeDefined();
-    expect(projects.scripts).toHaveLength(1);
+    await waitFor(() => expect(projects.scripts).toHaveLength(1));
     expect(projects.scripts[0]).toMatchObject({
       kind: 'script',
       title: 'O gato sem memória: apresentando o jogo',
@@ -333,8 +330,9 @@ describe('Falar e organizar: inserir', () => {
       'A história',
     ]);
     expect(projects.saves).toEqual([]);
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Criar roteiro' }).disabled).toBe(
-      true,
+    // O roteiro novo abre no editor (etapa 2.3).
+    await waitFor(() =>
+      expect(history.location.pathname).toBe(`/p/${projects.scripts[0]?.id ?? ''}`),
     );
   });
 

@@ -146,7 +146,11 @@ test.describe('Falar e organizar: a IA', () => {
     }
   });
 
-  test('roteiro: mostra as cenas e cria um projeto roteiro', async ({ page, api, signIn }) => {
+  test('roteiro: mostra as cenas, cria um roteiro e o abre no editor', async ({
+    page,
+    api,
+    signIn,
+  }) => {
     await signIn();
     await installFakeWhisper(page, [SPEECH]);
     const project = api.seed();
@@ -159,10 +163,8 @@ test.describe('Falar e organizar: a IA', () => {
     await expect(preview.getByText('Duração alvo: 8 min')).toBeVisible();
 
     await page.getByRole('button', { name: 'Criar roteiro' }).click();
-    await expect(
-      page.getByText(/Roteiro “O gato sem memória: apresentando o jogo” criado/),
-    ).toBeVisible();
-    expect(api.scripts).toHaveLength(1);
+    await expect.poll(() => api.scripts.length).toBe(1);
+    await expect(page).toHaveURL(new RegExp(`/p/${api.scripts[0]?.id ?? ''}$`));
     expect(api.scripts[0]?.content.scenes.map((scene) => scene.title)).toEqual([
       'Gancho',
       'A história',

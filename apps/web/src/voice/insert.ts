@@ -28,6 +28,7 @@ export async function insertFlowIntoProject(
 ): Promise<{ title: string | null }> {
   const valid = flowContentSchema.parse(added);
   const project = await projects.get(projectId);
+  if (project.kind !== 'flow') throw new Error('Este projeto não é um fluxo.');
   const merged = appendFlowBelow(project.content, valid);
   const rename = shouldRename(project.title) ? aiSuggestedTitle(suggestedTitle) : null;
   await projects.save(projectId, {
@@ -45,7 +46,7 @@ export async function createScriptProject(
   suggestedTitle: string,
 ): Promise<{ id: string; title: string }> {
   const content = scriptContentSchema.parse(script);
-  const created = await projects.createScript({
+  const created = await projects.create({
     kind: 'script',
     title: aiSuggestedTitle(suggestedTitle),
     content,

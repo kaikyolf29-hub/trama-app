@@ -182,8 +182,7 @@ type Insert =
   | { kind: 'saving' }
   | { kind: 'failed'; message: string }
   | { kind: 'copied' }
-  | { kind: 'copy-failed' }
-  | { kind: 'script-created'; title: string };
+  | { kind: 'copy-failed' };
 
 function ResultView({
   response,
@@ -235,7 +234,7 @@ function ResultView({
         return;
       }
       const created = await createScriptProject(projects, converted.script, response.output.title);
-      setInsert({ kind: 'script-created', title: created.title });
+      await navigate({ to: '/p/$projectId', params: { projectId: created.id } });
     } catch (error) {
       setInsert({
         kind: 'failed',
@@ -247,14 +246,13 @@ function ResultView({
     }
   };
 
-  const created = insert.kind === 'script-created';
   return (
     <>
       <PanelHeader>
         <Button variant="secondary" disabled={redoDisabled || saving} onClick={onRedo}>
           Refazer
         </Button>
-        <Button loading={saving} disabled={created} onClick={() => void run()}>
+        <Button loading={saving} onClick={() => void run()}>
           {insertLabels[response.format]}
         </Button>
       </PanelHeader>
@@ -271,19 +269,6 @@ function ResultView({
         {insert.kind === 'copy-failed' && (
           <Alert tone="error">
             Não deu para copiar. Selecione o texto aqui ao lado e use Ctrl+C.
-          </Alert>
-        )}
-        {insert.kind === 'script-created' && (
-          <Alert tone="success">
-            <span>
-              Roteiro “{insert.title}” criado, com{' '}
-              {converted.kind === 'script' ? converted.script.scenes.length : 0} cenas. Ele já está
-              na sua lista, no{' '}
-              <Link to="/" className="underline underline-offset-4">
-                Início
-              </Link>
-              . O editor de roteiros chega numa próxima etapa.
-            </span>
           </Alert>
         )}
       </div>
