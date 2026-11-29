@@ -45,7 +45,7 @@ export function expectedOutputTokens(
   const body =
     format === 'tidy'
       ? inputTokens * 0.3
-      : format === 'prompt'
+      : format === 'prompt' || format === 'topics'
         ? inputTokens * 0.9
         : inputTokens * 1.6;
   const guess = Math.round(Math.max(400, body) + THINKING_TOKENS[effort]);

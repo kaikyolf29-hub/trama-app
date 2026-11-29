@@ -3,6 +3,7 @@ import {
   aiOutputToFlow,
   aiOutputToScript,
   promptOutputToText,
+  topicsOutputToText,
   type AiCorrection,
   type AiOrganizeFormat,
   type AiOrganizeResponse,
@@ -220,6 +221,9 @@ function ResultView({
         return { kind: 'script', script: aiOutputToScript(response.output) };
       case 'prompt':
         return { kind: 'prompt', text: promptOutputToText(response.output) };
+      // A fala em tópicos é só texto, como o prompt: copia e cola onde quiser.
+      case 'topics':
+        return { kind: 'prompt', text: topicsOutputToText(response.output) };
     }
   }, [response]);
 

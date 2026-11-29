@@ -25,6 +25,7 @@ export const FORMAT_ORDER = [
   'script',
   'plan',
   'prompt',
+  'topics',
 ] as const satisfies readonly AiOrganizeFormat[];
 
 /** O que cada formato entrega, em uma frase (dica do botão e do texto vazio). */
@@ -33,6 +34,7 @@ export const formatHints: Record<AiOrganizeFormat, string> = {
   script: 'Um roteiro com cenas, fala e B-roll.',
   plan: 'Etapas e tarefas, em molduras no quadro.',
   prompt: 'Um prompt pronto para colar em outra IA.',
+  topics: 'A sua fala arrumada em tópicos, em ordem e com frases limpas.',
 };
 
 /** O botão principal de cada formato quando o resultado está pronto. */
@@ -41,6 +43,7 @@ export const insertLabels: Record<AiOrganizeFormat, string> = {
   plan: 'Inserir no quadro',
   script: 'Criar roteiro',
   prompt: 'Copiar prompt',
+  topics: 'Copiar texto',
 };
 
 /** "o Claude (claude-haiku-5-5), esforço Equilibrado" */

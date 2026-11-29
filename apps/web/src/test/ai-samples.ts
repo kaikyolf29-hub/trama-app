@@ -3,6 +3,7 @@ import type {
   AiFlowOutput,
   AiOrganizeResponse,
   AiPromptOutput,
+  AiTopicsOutput,
   AiScriptOutput,
 } from '@trama/core';
 
@@ -70,6 +71,15 @@ export const samplePromptOutput: AiPromptOutput = {
   corrections: [],
 };
 
+export const sampleTopicsOutput: AiTopicsOutput = {
+  title: 'Jogo: andamento de hoje',
+  topics: [
+    { heading: 'Feito', points: ['Primeira fase terminada.'] },
+    { heading: 'Falta', points: ['Arrumar a colisão nas plataformas.', 'Escolher a música.'] },
+  ],
+  corrections: [],
+};
+
 const base = {
   provider: 'anthropic',
   model: 'claude-haiku-5-5',
@@ -81,6 +91,7 @@ export const sampleResponses = {
   plan: { ...base, format: 'plan', output: sampleFlowOutput },
   script: { ...base, format: 'script', output: sampleScriptOutput },
   prompt: { ...base, format: 'prompt', output: samplePromptOutput },
+  topics: { ...base, format: 'topics', output: sampleTopicsOutput },
 } as const satisfies Record<string, AiOrganizeResponse>;
 
 export const sampleEstimate: AiEstimateResponse = {

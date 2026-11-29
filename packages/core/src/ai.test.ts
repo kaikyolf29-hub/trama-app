@@ -18,6 +18,8 @@ import {
   aiSettingsResponseSchema,
   aiSettingsSchema,
   promptOutputToText,
+  topicsOutputToText,
+  aiTopicsOutputSchema,
   saveAiKeyRequestSchema,
   type AiFlowOutput,
 } from './ai';
@@ -210,6 +212,29 @@ describe('IA: saída de prompt', () => {
       '## Objetivo\n\nEscrever um roteiro curto.\n\n## Contexto\n\nCanal de gatos, tom leve.',
     );
     expect(aiPromptOutputSchema.safeParse({ ...prompt, sections: [] }).success).toBe(false);
+  });
+});
+
+describe('organizar em tópicos', () => {
+  it('vira texto com "## " nos tópicos e "- " nos itens, e exige ao menos um item', () => {
+    const output = aiTopicsOutputSchema.parse({
+      title: 'Jogo',
+      topics: [
+        { heading: ' Feito ', points: ['Fase 1 pronta. '] },
+        { heading: 'Falta', points: ['Colisão', 'Música'] },
+      ],
+      corrections: [],
+    });
+    expect(topicsOutputToText(output)).toBe(
+      '## Feito\n- Fase 1 pronta.\n\n## Falta\n- Colisão\n- Música',
+    );
+    expect(
+      aiTopicsOutputSchema.safeParse({
+        title: 'x',
+        topics: [{ heading: 'a', points: [] }],
+        corrections: [],
+      }).success,
+    ).toBe(false);
   });
 });
 

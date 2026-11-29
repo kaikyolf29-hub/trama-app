@@ -5,8 +5,10 @@ import {
   aiOutputToScript,
   aiPromptOutputSchema,
   aiScriptOutputSchema,
+  aiTopicsOutputSchema,
   flowContentSchema,
   promptOutputToText,
+  topicsOutputToText,
   scriptContentSchema,
 } from '@trama/core';
 import { describe, expect, it } from 'vitest';
@@ -16,6 +18,7 @@ import {
   planPrompt,
   promptPrompt,
   scriptPrompt,
+  topicsPrompt,
   wrapSpeech,
 } from '../prompts';
 import { prepareRequest } from './organize';
@@ -102,6 +105,17 @@ describe('o exemplo de cada prompt passa no core', () => {
     const output = aiPromptOutputSchema.parse(promptPrompt.example.output);
     expect(output.sections.map((section) => section.heading)).toContain('Objetivo');
     expect(promptOutputToText(output)).toContain('## Objetivo');
+  });
+
+  it('o exemplo de tópicos vale como saída e vira texto em tópicos, com o urgente primeiro', () => {
+    const output = aiTopicsOutputSchema.parse(topicsPrompt.example.output);
+    const text = topicsOutputToText(output);
+    expect(text.startsWith('## Feito\n- Primeira fase terminada.')).toBe(true);
+    // A colisão foi dita como a mais urgente: vem antes do resto do que falta.
+    expect(output.topics[1]?.points[0]).toMatch(/colisão/);
+    const request = prepareRequest('topics', 'fala solta');
+    expect(request.schemaName).toBe('trama_topicos');
+    expect(request.system).toContain('TÓPICOS');
   });
 });
 
