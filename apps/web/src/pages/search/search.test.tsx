@@ -1,5 +1,11 @@
 import { createMemoryHistory } from '@tanstack/react-router';
-import { createEmptyFlow, projectTemplates, type FlowProject, type Project } from '@trama/core';
+import {
+  createEmptyFlow,
+  projectKindLabels,
+  projectTemplates,
+  type FlowProject,
+  type Project,
+} from '@trama/core';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { App } from '../../App';
@@ -108,8 +114,14 @@ describe('Templates', () => {
       'page',
     );
     for (const template of projectTemplates) {
-      expect(screen.getByRole('heading', { name: template.title })).toBeDefined();
+      const card = screen.getByRole('heading', { name: template.title }).closest('li');
+      expect(card).not.toBeNull();
+      // O tipo que o modelo cria (a página de projeto não é um fluxo).
+      expect(card?.textContent).toContain(projectKindLabels[template.kind]);
     }
+    expect(
+      screen.getByRole('heading', { name: 'Página de projeto' }).closest('li')?.textContent,
+    ).not.toContain('Fluxo');
     const video = projectTemplates.find((template) => template.id === 'video');
     if (!video) throw new Error('sem o modelo de vídeo');
     expect(screen.getByText(templateContents(video))).toBeDefined();
