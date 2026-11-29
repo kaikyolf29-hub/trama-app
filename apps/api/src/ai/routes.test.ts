@@ -125,6 +125,7 @@ describe('API de IA: login e preferências', () => {
     const { send } = setup();
     const first = aiSettingsResponseSchema.parse(await (await send('GET', '/ai/settings')).json());
     expect(first.settings).toBeNull();
+    expect(first.enabled).toBe(true);
 
     const saved = await send('PUT', '/ai/settings', {
       provider: 'google',
@@ -224,6 +225,10 @@ describe('API de IA: chaves', () => {
     expect(response.status).toBe(503);
     expect(await response.json()).toMatchObject({ code: 'not_configured' });
     expect((await send('GET', '/ai/models/anthropic')).status).toBe(503);
+    // As preferências continuam legíveis e avisam que a IA está desligada.
+    const settings = await send('GET', '/ai/settings');
+    expect(settings.status).toBe(200);
+    expect(await settings.json()).toEqual({ settings: null, enabled: false });
   });
 
   it('lista só o resumo, troca a chave e apaga', async () => {

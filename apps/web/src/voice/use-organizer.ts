@@ -20,6 +20,8 @@ export type Readiness =
   | { kind: 'loading' }
   /** O site não tem a API configurada (VITE_API_URL). */
   | { kind: 'off' }
+  /** O servidor está sem a chave de cifra: a IA não está ligada neste ambiente. */
+  | { kind: 'server-off' }
   | { kind: 'error'; message: string }
   /** A pessoa ainda não escolheu provedor e modelo. */
   | { kind: 'no-settings' }
@@ -85,9 +87,10 @@ export function useOrganizer({
     if (!ai) return;
     let alive = true;
     Promise.all([ai.getSettings(), ai.listKeys()]).then(
-      ([settings, keys]) => {
+      ([{ settings, enabled }, keys]) => {
         if (!alive) return;
-        if (!settings) setReadiness({ kind: 'no-settings' });
+        if (!enabled) setReadiness({ kind: 'server-off' });
+        else if (!settings) setReadiness({ kind: 'no-settings' });
         else if (!keys.some((key) => key.provider === settings.provider)) {
           setReadiness({ kind: 'no-key', settings });
         } else setReadiness({ kind: 'ready', settings });

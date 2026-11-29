@@ -280,6 +280,9 @@ function OrganizeWith({ readiness }: { readiness: Readiness }) {
   }
   if (readiness.kind === 'loading') return <span className={cn(box, 'opacity-60')}>…</span>;
   if (readiness.kind === 'off') return <span className={cn(box, 'opacity-60')}>Sem API</span>;
+  if (readiness.kind === 'server-off') {
+    return <span className={cn(box, 'opacity-60')}>IA desligada</span>;
+  }
   return (
     <Link to="/configuracoes" className={box}>
       {readiness.kind === 'no-key' ? 'Guardar a chave' : 'Configurar a IA'}

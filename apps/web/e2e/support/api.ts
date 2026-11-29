@@ -88,6 +88,8 @@ export class FakeApi {
     model: 'claude-haiku-5-5',
     effort: 'balanced',
   };
+  /** Falso: o servidor está sem a chave de cifra (`GET /ai/settings` devolve `enabled: false`). */
+  aiEnabled = true;
   aiKeys: AiKeySummary[] = [
     { provider: 'anthropic', last4: '1234', savedAt: '2026-11-27T12:00:00.000Z' },
   ];
@@ -281,7 +283,7 @@ export class FakeApi {
 
   private handleAi(route: Route, method: string, path: string, body: unknown) {
     if (path === '/ai/settings' && method === 'GET') {
-      return this.json(route, 200, { settings: this.aiSettings });
+      return this.json(route, 200, { settings: this.aiSettings, enabled: this.aiEnabled });
     }
     if (path === '/ai/keys' && method === 'GET')
       return this.json(route, 200, { keys: this.aiKeys });

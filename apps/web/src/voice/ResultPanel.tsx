@@ -113,6 +113,11 @@ function Waiting({ readiness, format }: { readiness: Readiness; format: AiOrgani
       title = 'A IA ainda não está ligada neste ambiente';
       body = 'Preencha VITE_API_URL em apps/web/.env para o site falar com a API.';
       break;
+    case 'server-off':
+      title = 'A IA ainda não está ligada neste ambiente';
+      body =
+        'Falta configurar o servidor do Trama. Enquanto isso, dá para falar e ver o texto; organizar com a IA liga assim que ele estiver pronto.';
+      break;
     case 'error':
       title = 'Não deu para ver as suas escolhas de IA';
       body = readiness.message;

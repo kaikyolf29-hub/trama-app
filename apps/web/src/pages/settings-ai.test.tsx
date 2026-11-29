@@ -47,6 +47,16 @@ const paste = (scope: Pick<typeof screen, 'getByLabelText'>, value: string) =>
   fireEvent.change(scope.getByLabelText('Chave da API'), { target: { value } });
 
 describe('Configurações: IA', () => {
+  it('IA desligada no servidor: avisa e não mostra o campo da chave', async () => {
+    renderAi({ enabled: false });
+    const region = await screen.findByRole('region', { name: 'IA' });
+    expect(
+      await within(region).findByText('A IA ainda não está ligada neste ambiente'),
+    ).toBeDefined();
+    expect(within(region).queryByLabelText('Chave da API')).toBeNull();
+    expect(within(region).queryByRole('radio', { name: /Claude/ })).toBeNull();
+  });
+
   it('sem nada guardado: três provedores sem chave, modelos desligados e esforço Equilibrado', async () => {
     renderAi();
     const ia = await aiSection();
