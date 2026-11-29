@@ -131,9 +131,13 @@ export function aiRoutes() {
     return c.var.deps.aiProvider(provider, apiKey);
   }
 
+  /** As escolhas da pessoa e se a IA está ligada aqui (sem a chave de cifra, nada é guardado). */
   routes.get('/settings', async (c) => {
-    const settings = await c.var.deps.ai(c.env ?? {}, c.var.token).getSettings();
-    return c.json(aiSettingsResponseSchema.parse({ settings }));
+    const [settings, vault] = await Promise.all([
+      c.var.deps.ai(c.env ?? {}, c.var.token).getSettings(),
+      c.var.deps.vault(c.env ?? {}),
+    ]);
+    return c.json(aiSettingsResponseSchema.parse({ settings, enabled: vault !== null }));
   });
 
   routes.put('/settings', async (c) => {

@@ -29,7 +29,8 @@ function messageOf(error: unknown): string {
 type Load =
   | { kind: 'loading' }
   | { kind: 'error'; message: string }
-  | { kind: 'ready'; settings: AiSettings | null; keys: AiKeySummary[] };
+  | { kind: 'ready'; settings: AiSettings | null; keys: AiKeySummary[] }
+  | { kind: 'server-off' };
 
 /** IA (etapa 3.1): provedor, chave, modelo e esforço. Cada escolha salva na hora. */
 export function AiSection({ api }: { api: AiApi }) {
@@ -41,7 +42,8 @@ export function AiSection({ api }: { api: AiApi }) {
   useEffect(() => {
     let alive = true;
     Promise.all([api.getSettings(), api.listKeys()]).then(
-      ([settings, keys]) => alive && setLoad({ kind: 'ready', settings, keys }),
+      ([{ settings, enabled }, keys]) =>
+        alive && setLoad(enabled ? { kind: 'ready', settings, keys } : { kind: 'server-off' }),
       (error: unknown) => alive && setLoad({ kind: 'error', message: messageOf(error) }),
     );
     return () => {
@@ -69,6 +71,12 @@ export function AiSection({ api }: { api: AiApi }) {
             Tentar de novo
           </Button>
         </div>
+      )}
+      {load.kind === 'server-off' && (
+        <Alert title="A IA ainda não está ligada neste ambiente">
+          Falta configurar o servidor do Trama, que guarda as chaves de IA cifradas. Quando ele
+          estiver pronto, aqui você escolhe o provedor, o modelo e guarda a sua chave.
+        </Alert>
       )}
       {load.kind === 'ready' && (
         <AiForm api={api} initialSettings={load.settings} initialKeys={load.keys} />

@@ -23,10 +23,12 @@ const model = (id: string, name: string): AiModel => ({
 
 /** API de IA em memória para os testes das telas. */
 export function createFakeAi(
-  initial: { settings?: AiSettings | null; keys?: AiKeySummary[] } = {},
+  initial: { settings?: AiSettings | null; keys?: AiKeySummary[]; enabled?: boolean } = {},
 ) {
   const state = {
     settings: initial.settings ?? (null as AiSettings | null),
+    /** Falso: o servidor está sem a chave de cifra (a IA não está ligada). */
+    enabled: initial.enabled ?? true,
     keys: new Map<AiProvider, AiKeySummary>((initial.keys ?? []).map((key) => [key.provider, key])),
     /** Chaves coladas, na ordem em que chegaram (só a tela de teste vê). */
     sent: [] as { provider: AiProvider; apiKey: string }[],
@@ -81,7 +83,9 @@ export function createFakeAi(
   const api: AiApi = {
     getSettings() {
       const error = fail();
-      return error ? Promise.reject(error) : Promise.resolve(state.settings);
+      return error
+        ? Promise.reject(error)
+        : Promise.resolve({ settings: state.settings, enabled: state.enabled });
     },
     saveSettings(settings) {
       const error = fail();

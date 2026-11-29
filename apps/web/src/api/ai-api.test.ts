@@ -18,14 +18,21 @@ function api(response: Response | Error) {
 const summary = { provider: 'anthropic', last4: '1234', savedAt: '2026-11-28T12:00:00.000Z' };
 
 describe('API de IA no site', () => {
-  it('lê as preferências, que podem ainda não existir', async () => {
+  it('lê as preferências, que podem ainda não existir, e se a IA está ligada', async () => {
+    // Resposta antiga, sem `enabled`: conta como ligada.
     const empty = api(Response.json({ settings: null }));
-    expect(await empty.client.getSettings()).toBeNull();
+    expect(await empty.client.getSettings()).toEqual({ settings: null, enabled: true });
     const [url] = empty.fetcher.mock.calls[0] ?? [];
     expect(url).toBe('http://api.exemplo/ai/settings');
 
     const settings = { provider: 'openai', model: 'gpt-5', effort: 'fast' };
-    expect(await api(Response.json({ settings })).client.getSettings()).toEqual(settings);
+    expect(await api(Response.json({ settings, enabled: true })).client.getSettings()).toEqual({
+      settings,
+      enabled: true,
+    });
+    expect(
+      await api(Response.json({ settings: null, enabled: false })).client.getSettings(),
+    ).toEqual({ settings: null, enabled: false });
   });
 
   it('guarda as preferências com PUT', async () => {

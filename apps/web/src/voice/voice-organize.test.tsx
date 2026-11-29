@@ -46,11 +46,13 @@ function renderVoice(
     settings?: AiSettings | null;
     keys?: AiKeySummary[];
     project?: FlowProject;
+    enabled?: boolean;
   } = {},
 ) {
   const ai = createFakeAi({
     settings: options.settings === undefined ? SETTINGS : options.settings,
     keys: options.keys ?? [KEY],
+    enabled: options.enabled ?? true,
   });
   const projects = createFakeProjects([options.project ?? project]);
   const { services: voice } = createFakeVoiceServices();
@@ -115,6 +117,14 @@ describe('Falar e organizar: a IA escolhida', () => {
     expect(await screen.findByText('Escolha a IA que vai organizar')).toBeDefined();
     expect(screen.getByRole('link', { name: 'Abrir Configurações' })).toBeDefined();
     expect(screen.getByRole('link', { name: 'Configurar a IA' })).toBeDefined();
+  });
+
+  it('IA desligada no servidor: avisa antes e não deixa organizar', async () => {
+    renderVoice({ enabled: false });
+    expect(await screen.findByText('A IA ainda não está ligada neste ambiente')).toBeDefined();
+    expect(screen.getByText('IA desligada')).toBeDefined();
+    await speak();
+    expect(organizeButton().disabled).toBe(true);
   });
 });
 

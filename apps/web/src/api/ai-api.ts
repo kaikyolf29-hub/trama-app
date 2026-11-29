@@ -21,9 +21,15 @@ import { z } from 'zod';
 import { createCaller } from './http';
 
 /** O que as telas usam da API de IA (apps/api, rotas `/ai`). A chave só vai, nunca volta. */
+/** `GET /ai/settings`: sem a chave de cifra no servidor, `enabled` é falso e nada é guardado. */
+export interface AiSettingsState {
+  settings: AiSettings | null;
+  enabled: boolean;
+}
+
 export interface AiApi {
-  /** `null` até a pessoa salvar a primeira escolha. */
-  getSettings(): Promise<AiSettings | null>;
+  /** As escolhas (`null` até a primeira) e se a IA está ligada no servidor. */
+  getSettings(): Promise<AiSettingsState>;
   saveSettings(settings: AiSettings): Promise<AiSettings>;
   /** Só o resumo de cada chave guardada (provedor, 4 últimos caracteres, data). */
   listKeys(): Promise<AiKeySummary[]>;
@@ -54,9 +60,7 @@ export function createAiApi(config: Config): AiApi {
   });
   const path = (provider: AiProvider) => encodeURIComponent(provider);
   return {
-    async getSettings() {
-      return (await call('/ai/settings', aiSettingsResponseSchema)).settings;
-    },
+    getSettings: () => call('/ai/settings', aiSettingsResponseSchema),
     saveSettings: (settings) => call('/ai/settings', aiSettingsSchema, json('PUT', settings)),
     async listKeys() {
       return (await call('/ai/keys', aiKeysResponseSchema)).keys;
