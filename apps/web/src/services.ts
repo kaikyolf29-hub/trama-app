@@ -11,6 +11,7 @@ import type { ConnectorsApi } from './api/connectors-api';
 import type { LessonsApi } from './api/lessons-api';
 import type { NotebooksApi } from './api/notebooks-api';
 import type { ProjectsApi } from './api/projects-api';
+import type { ShareApi, SharedFlowsApi } from './api/share-api';
 import type { PickDriveFile } from './drive/picker';
 import type { VoiceServices } from './voice/services';
 
@@ -32,6 +33,14 @@ export interface Services {
   ai: AiApi | null;
   /** Conector MCP (consentimento e Configurações → Conectores); null sem VITE_MCP_URL. */
   connectors: ConnectorsApi | null;
+  /** O link só para leitura de um fluxo (etapa 4.1); null sem API configurada. */
+  share: ShareApi | null;
+  /** O que o link mostra, sem login; null sem API configurada. */
+  sharedFlows: SharedFlowsApi | null;
+  /** As imagens do quadro do link (sem login). */
+  sharedMedia: CanvasMedia;
+  /** Endereço do site, para montar o link (`/s/<token>`). */
+  appUrl: string;
   /** O seletor de arquivos do Google; null quando faltam a chave de API e o ID do cliente. */
   pickDriveFile: PickDriveFile | null;
   /** Imagens do quadro de uma pessoa (Supabase Storage); sem armazenamento, ficam na aba. */
@@ -64,6 +73,10 @@ export const defaultServices: Services = {
   account: null,
   ai: null,
   connectors: null,
+  share: null,
+  sharedFlows: null,
+  sharedMedia: localMedia,
+  appUrl: typeof window === 'undefined' ? '' : window.location.origin,
   pickDriveFile: null,
   mediaFor: () => localMedia,
   autosaveDelay: AUTOSAVE_DELAY,

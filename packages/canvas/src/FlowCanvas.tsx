@@ -115,6 +115,11 @@ export interface FlowCanvasProps {
   onVoice?: () => void;
   /** Botão "Organizar com IA" da barra de ferramentas; sem ele, o botão fica desligado. */
   onOrganize?: () => void;
+  /**
+   * Só para ver (o link só para leitura, etapa 4.1): dá para mover a câmera, dar zoom e
+   * apresentar, mas não criar, mover, editar, ligar nem apagar. Sem barra de ferramentas.
+   */
+  readOnly?: boolean;
 }
 
 /** O que o app de fora pode pedir ao quadro, como o botão "Apresentar". */
@@ -125,6 +130,11 @@ export interface CanvasControls {
   toggleOrder: () => void;
   /** O modo aula está aberto. */
   presenting: boolean;
+  /**
+   * Uma imagem PNG (data URL) do quadro inteiro, com 64 px de margem, em dobro de resolução e
+   * até 4.000 px de lado. Rejeita se o quadro está vazio.
+   */
+  captureImage: () => Promise<{ dataUrl: string; width: number; height: number }>;
 }
 
 // Distância das barras flutuantes até a borda da tela (16 px, como na tela 1).
@@ -132,6 +142,10 @@ const PANEL = 'm-4!';
 const CONNECTION_LINE_STYLE = { stroke: colors.selection, strokeWidth: 1.5 };
 const MULTI_SELECT_KEYS = ['Shift', 'Meta', 'Control'];
 const DELETE_KEYS = ['Backspace', 'Delete'];
+/** A imagem exportada: margem em volta do quadro, resolução em dobro e lado máximo em px. */
+const CAPTURE_MARGIN = 64;
+const CAPTURE_SCALE = 2;
+const CAPTURE_MAX = 4000;
 /** Distância (px na tela) em que o bloco arrastado encaixa numa guia. */
 const GUIDE_THRESHOLD = 6;
 const NO_GUIDES: Guides = { vertical: [], horizontal: [] };
@@ -177,6 +191,7 @@ function Canvas({
   topRight,
   onVoice,
   onOrganize,
+  readOnly = false,
 }: FlowCanvasProps) {
   const initial = useMemo(() => toReactFlow(flow), [flow]);
   const [nodes, setNodes] = useState<CanvasNode[]>(initial.nodes);
@@ -669,7 +684,7 @@ function Canvas({
   // Colar uma imagem ou um link (fora de um campo de texto) cria o bloco certo.
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
-      if (presenting || isTyping(event.target) || !event.clipboardData) return;
+      if (readOnly || presenting || isTyping(event.target) || !event.clipboardData) return;
       const point = pointer.current ?? center();
       const files = Array.from(event.clipboardData.files);
       if (files.length > 0) {
@@ -686,12 +701,12 @@ function Canvas({
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [addImages, addLink, center, presenting]);
+  }, [addImages, addLink, center, presenting, readOnly]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       // No modo aula as teclas são dele (setas, Esc): o editor por baixo fica quieto.
-      if (presenting || isTyping(event.target)) return;
+      if (readOnly || presenting || isTyping(event.target)) return;
       // Ctrl no Windows e no Linux, Cmd no Mac (docs/PLAN.md, "Interações").
       if (event.ctrlKey || event.metaKey) {
         const key = event.key.toLowerCase();
@@ -722,7 +737,7 @@ function Canvas({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [undo, redo, duplicate, group, presenting]);
+  }, [undo, redo, duplicate, group, presenting, readOnly]);
 
   // O aviso some sozinho depois de alguns segundos.
   useEffect(() => {
@@ -743,26 +758,63 @@ function Canvas({
     [create, duplicate, bringToFront, toggleLock, setStep, removeNode],
   );
 
-  const actions = useMemo<CanvasActions>(
-    () => ({
-      editingId,
-      startEditing: setEditingId,
+  const actions = useMemo<CanvasActions>(() => {
+    const nothing = () => undefined;
+    return {
+      editingId: readOnly ? null : editingId,
+      startEditing: readOnly ? nothing : setEditingId,
       stopEditing: () => setEditingId(null),
-      updateBlock,
-      updateFrame,
-      updateArrow,
+      updateBlock: readOnly ? nothing : updateBlock,
+      updateFrame: readOnly ? nothing : updateFrame,
+      updateArrow: readOnly ? nothing : updateArrow,
       stepOf: (id: string) => presentationStepNumber(presentation, id),
       stepCount: presentation.length,
-      setStep,
-      removeNode,
+      setStep: readOnly ? nothing : setStep,
+      removeNode: readOnly ? nothing : removeNode,
       resolveImage: media.resolveImage,
-    }),
-    [editingId, updateBlock, updateFrame, updateArrow, presentation, setStep, removeNode, media],
-  );
+    };
+  }, [
+    readOnly,
+    editingId,
+    updateBlock,
+    updateFrame,
+    updateArrow,
+    presentation,
+    setStep,
+    removeNode,
+    media,
+  ]);
+
+  const captureImage = useCallback(async () => {
+    const viewport = wrapper.current?.querySelector<HTMLElement>('.react-flow__viewport');
+    const all = reactFlow.getNodes();
+    if (!viewport || all.length === 0) throw new Error('O quadro está vazio.');
+    const bounds = reactFlow.getNodesBounds(all);
+    const full = {
+      width: bounds.width + 2 * CAPTURE_MARGIN,
+      height: bounds.height + 2 * CAPTURE_MARGIN,
+    };
+    const zoom = Math.min(1, CAPTURE_MAX / CAPTURE_SCALE / Math.max(full.width, full.height));
+    const width = Math.ceil(full.width * zoom);
+    const height = Math.ceil(full.height * zoom);
+    const { toPng } = await import('html-to-image');
+    const dataUrl = await toPng(viewport, {
+      backgroundColor: colors.canvas,
+      width,
+      height,
+      pixelRatio: CAPTURE_SCALE,
+      style: {
+        width: `${String(width)}px`,
+        height: `${String(height)}px`,
+        transform: `translate(${String((CAPTURE_MARGIN - bounds.x) * zoom)}px, ${String((CAPTURE_MARGIN - bounds.y) * zoom)}px) scale(${String(zoom)})`,
+      },
+    });
+    return { dataUrl, width: width * CAPTURE_SCALE, height: height * CAPTURE_SCALE };
+  }, [reactFlow]);
 
   const controls = useMemo<CanvasControls>(
-    () => ({ present, toggleOrder, presenting: presenting !== null }),
-    [present, toggleOrder, presenting],
+    () => ({ present, toggleOrder, presenting: presenting !== null, captureImage }),
+    [present, toggleOrder, presenting, captureImage],
   );
   const selectedIds = useMemo(
     () => nodes.filter((node) => node.selected).map((node) => node.id),
@@ -782,9 +834,9 @@ function Canvas({
         data-testid="quadro"
         data-creating={creating || undefined}
         data-connecting={tool === 'arrow' || undefined}
-        onDoubleClick={onDoubleClick}
-        onDragOver={onDragOver}
-        onDrop={onDrop}
+        onDoubleClick={readOnly ? undefined : onDoubleClick}
+        onDragOver={readOnly ? undefined : onDragOver}
+        onDrop={readOnly ? undefined : onDrop}
         onPointerMove={(event) => {
           pointer.current = { x: event.clientX, y: event.clientY };
         }}
@@ -794,7 +846,7 @@ function Canvas({
         onContextMenu={(event) => {
           // O React Flow não chama onPaneContextMenu quando o botão direito também move o
           // quadro; por isso o menu do vazio é aberto aqui, se o ponteiro quase não andou.
-          if (!(event.target instanceof Element)) return;
+          if (readOnly || !(event.target instanceof Element)) return;
           if (!event.target.classList.contains('react-flow__pane')) return;
           event.preventDefault();
           const down = rightDown.current;
@@ -831,9 +883,10 @@ function Canvas({
           }}
           onNodeDragStop={onNodeDragStop}
           onDelete={onDelete}
-          onPaneClick={onPaneClick}
-          onConnect={onConnect}
+          onPaneClick={readOnly ? undefined : onPaneClick}
+          onConnect={readOnly ? undefined : onConnect}
           onNodeContextMenu={(event, node) => {
+            if (readOnly) return;
             event.preventDefault();
             const base = content.current;
             const found =
@@ -850,12 +903,14 @@ function Canvas({
             });
           }}
           isValidConnection={isValidConnection}
-          onEdgeDoubleClick={(_, edge) => setEditingId(edge.id)}
+          onEdgeDoubleClick={readOnly ? undefined : (_, edge) => setEditingId(edge.id)}
           connectionLineStyle={CONNECTION_LINE_STYLE}
-          nodesDraggable={tool !== 'arrow'}
+          nodesDraggable={!readOnly && tool !== 'arrow'}
+          nodesConnectable={!readOnly}
+          elementsSelectable={!readOnly}
           multiSelectionKeyCode={MULTI_SELECT_KEYS}
           selectionKeyCode={null}
-          deleteKeyCode={presenting ? null : DELETE_KEYS}
+          deleteKeyCode={presenting || readOnly ? null : DELETE_KEYS}
           connectionMode={ConnectionMode.Loose}
           snapToGrid
           snapGrid={[GRID, GRID]}
@@ -863,8 +918,8 @@ function Canvas({
           fitViewOptions={FIT_VIEW}
           minZoom={0.1}
           maxZoom={4}
-          panOnDrag={panning ? true : [1, 2]}
-          selectionOnDrag={!panning}
+          panOnDrag={panning || readOnly ? true : [1, 2]}
+          selectionOnDrag={!panning && !readOnly}
           panOnScroll={false}
           zoomOnScroll
           zoomOnPinch
@@ -905,29 +960,31 @@ function Canvas({
               />
             </Panel>
           )}
-          <Panel position="center-left" className={PANEL}>
-            <div className="relative">
-              <Tools
-                tool={tool}
-                onToolChange={setTool}
-                onAction={onAction}
-                linkOpen={linkOpen}
-                orderOpen={orderOpen}
-                onToggleOrder={toggleOrder}
-                onVoice={onVoice}
-                onOrganize={onOrganize}
-              />
-              {linkOpen && (
-                <LinkPrompt
-                  onClose={() => setLinkOpen(false)}
-                  onSubmit={(url) => {
-                    addLink(url, center());
-                    setLinkOpen(false);
-                  }}
+          {!readOnly && (
+            <Panel position="center-left" className={PANEL}>
+              <div className="relative">
+                <Tools
+                  tool={tool}
+                  onToolChange={setTool}
+                  onAction={onAction}
+                  linkOpen={linkOpen}
+                  orderOpen={orderOpen}
+                  onToggleOrder={toggleOrder}
+                  onVoice={onVoice}
+                  onOrganize={onOrganize}
                 />
-              )}
-            </div>
-          </Panel>
+                {linkOpen && (
+                  <LinkPrompt
+                    onClose={() => setLinkOpen(false)}
+                    onSubmit={(url) => {
+                      addLink(url, center());
+                      setLinkOpen(false);
+                    }}
+                  />
+                )}
+              </div>
+            </Panel>
+          )}
           {notice && (
             <Panel position="bottom-center" className={PANEL}>
               <p role="status" className={cn('px-4 py-2 text-sm text-text-strong', floatingPanel)}>

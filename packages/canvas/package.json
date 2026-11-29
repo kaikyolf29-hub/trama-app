@@ -27,7 +27,8 @@
   "dependencies": {
     "@trama/core": "workspace:*",
     "@trama/ui": "workspace:*",
-    "@xyflow/react": "^13.0.2"
+    "@xyflow/react": "^13.0.2",
+    "html-to-image": "1.11.13"
   },
   "peerDependencies": {
     "react": "^19.0.0",
