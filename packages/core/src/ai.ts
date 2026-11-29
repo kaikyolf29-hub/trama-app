@@ -128,10 +128,11 @@ export const aiModelsResponseSchema = z.object({ models: z.array(aiModelSchema) 
 /* -------------------------------------------------------------------------------------------- */
 
 /**
- * Formatos de saída: fluxo, roteiro (cenas), plano com tarefas e prompt organizado. Fluxo e plano
- * viram blocos no quadro, o roteiro vira um projeto do tipo roteiro e o prompt é só texto.
+ * Formatos de saída: fluxo, roteiro (cenas), plano com tarefas, prompt organizado e fala em
+ * tópicos. Fluxo e plano viram blocos no quadro, o roteiro vira um projeto do tipo roteiro, e o
+ * prompt e os tópicos são só texto (os tópicos também viram uma atualização da página).
  */
-export const aiOrganizeFormatSchema = z.enum(['flow', 'script', 'plan', 'prompt']);
+export const aiOrganizeFormatSchema = z.enum(['flow', 'script', 'plan', 'prompt', 'topics']);
 export type AiOrganizeFormat = z.infer<typeof aiOrganizeFormatSchema>;
 
 export const aiOrganizeFormatLabels: Record<AiOrganizeFormat, string> = {
@@ -139,6 +140,7 @@ export const aiOrganizeFormatLabels: Record<AiOrganizeFormat, string> = {
   script: 'Roteiro',
   plan: 'Plano com tarefas',
   prompt: 'Prompt organizado',
+  topics: 'Em tópicos',
 };
 
 /** Tamanho máximo do texto falado: 20 mil caracteres (uns 3 mil palavras, mais de 20 minutos). */
@@ -321,6 +323,31 @@ export const aiPromptOutputSchema = z.object({
 });
 export type AiPromptOutput = z.infer<typeof aiPromptOutputSchema>;
 
+/** Um tópico da fala organizada: um título curto e os itens, na ordem em que a pessoa falou. */
+export const aiTopicSchema = z.object({
+  heading: z.string(),
+  points: z.array(z.string()).min(1).max(20),
+});
+export type AiTopic = z.infer<typeof aiTopicSchema>;
+
+/** Saída de "organizar" em tópicos: a própria fala, arrumada, sem virar outra coisa. */
+export const aiTopicsOutputSchema = z.object({
+  title: z.string(),
+  topics: z.array(aiTopicSchema).min(1).max(AI_LIMITS.sections),
+  corrections: z.array(aiCorrectionSchema).max(AI_LIMITS.corrections),
+});
+export type AiTopicsOutput = z.infer<typeof aiTopicsOutputSchema>;
+
+/** A fala em tópicos como texto: "## Tópico" e os itens com "- " (o formato da página). */
+export function topicsOutputToText(output: AiTopicsOutput): string {
+  return output.topics
+    .map(
+      (topic) =>
+        `## ${topic.heading.trim()}\n${topic.points.map((point) => `- ${point.trim()}`).join('\n')}`,
+    )
+    .join('\n\n');
+}
+
 /** O prompt pronto para copiar: cada seção com o título em destaque. */
 export function promptOutputToText(output: AiPromptOutput): string {
   return output.sections
@@ -350,6 +377,7 @@ export const aiOrganizeResponseSchema = z.discriminatedUnion('format', [
   }),
   z.object({ ...organizeResultBase, format: z.literal('script'), output: aiScriptOutputSchema }),
   z.object({ ...organizeResultBase, format: z.literal('prompt'), output: aiPromptOutputSchema }),
+  z.object({ ...organizeResultBase, format: z.literal('topics'), output: aiTopicsOutputSchema }),
 ]);
 export type AiOrganizeResponse = z.infer<typeof aiOrganizeResponseSchema>;
 

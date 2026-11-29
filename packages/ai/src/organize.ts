@@ -3,6 +3,7 @@ import {
   aiPromptOutputSchema,
   aiScriptOutputSchema,
   aiTidyOutputSchema,
+  aiTopicsOutputSchema,
   type AiFlowOutput,
   type AiPromptOutput,
   type AiScriptOutput,
@@ -51,6 +52,7 @@ const SCHEMAS = {
   plan: aiFlowOutputSchema,
   script: aiScriptOutputSchema,
   prompt: aiPromptOutputSchema,
+  topics: aiTopicsOutputSchema,
   tidy: aiTidyOutputSchema,
 } as const satisfies Record<AiTask, z.ZodType>;
 
@@ -59,6 +61,7 @@ const SCHEMA_NAMES = {
   plan: 'trama_fluxo',
   script: 'trama_roteiro',
   prompt: 'trama_prompt',
+  topics: 'trama_topicos',
   tidy: 'trama_arrumar',
 } as const satisfies Record<AiTask, string>;
 
@@ -69,6 +72,11 @@ const SCHEMA_NAMES = {
 export function finishOutput(format: AiTask, raw: unknown, usage: AiUsage): OrganizeResult {
   if (format === 'tidy') {
     const parsed = aiTidyOutputSchema.safeParse(raw);
+    if (!parsed.success) throw messages.badOutput();
+    return { format, output: parsed.data, usage };
+  }
+  if (format === 'topics') {
+    const parsed = aiTopicsOutputSchema.safeParse(raw);
     if (!parsed.success) throw messages.badOutput();
     return { format, output: parsed.data, usage };
   }

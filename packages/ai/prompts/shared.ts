@@ -1,4 +1,10 @@
-import type { AiFlowOutput, AiPromptOutput, AiScriptOutput, AiTidyOutput } from '@trama/core';
+import type {
+  AiFlowOutput,
+  AiPromptOutput,
+  AiScriptOutput,
+  AiTidyOutput,
+  AiTopicsOutput,
+} from '@trama/core';
 
 /**
  * Peças comuns dos prompts do Trama. Cada prompt (um arquivo por formato, com a versão no nome)
@@ -10,7 +16,7 @@ import type { AiFlowOutput, AiPromptOutput, AiScriptOutput, AiTidyOutput } from 
 /** Um prompt pronto para enviar: o texto de sistema, um exemplo e como montar a mensagem. */
 export interface OrganizePrompt<Output> {
   /** Formato do pedido a que ele serve (`tidy`: arrumar um quadro que já existe). */
-  id: 'flow' | 'script' | 'plan' | 'prompt' | 'tidy';
+  id: 'flow' | 'script' | 'plan' | 'prompt' | 'topics' | 'tidy';
   /** Sobe a cada mudança que altera a saída. */
   version: number;
   /** Instruções fixas (a parte que não muda de pedido para pedido). */
@@ -54,7 +60,7 @@ Responda só com o JSON no formato pedido, sem texto antes ou depois. Todo campo
 /** O exemplo, escrito no formato que o prompt mostra ao modelo. */
 export function renderExample(
   input: string,
-  output: AiFlowOutput | AiPromptOutput | AiScriptOutput | AiTidyOutput,
+  output: AiFlowOutput | AiPromptOutput | AiScriptOutput | AiTidyOutput | AiTopicsOutput,
 ): string {
   return `<exemplo>
 <fala>

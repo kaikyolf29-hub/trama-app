@@ -959,7 +959,13 @@ export function organizedToFlow(
   response: AiOrganizeResponse,
   options: AiFlowOptions = {},
 ): { title: string; content: FlowContent } | null {
-  if (response.format === 'prompt' || response.format === 'script') return null;
+  if (
+    response.format === 'prompt' ||
+    response.format === 'script' ||
+    response.format === 'topics'
+  ) {
+    return null;
+  }
   return {
     title: aiSuggestedTitle(response.output.title),
     content: aiOutputToFlow(response.output, options),

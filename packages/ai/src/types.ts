@@ -4,6 +4,7 @@ import type {
   AiModel,
   AiOrganizeFormat,
   AiPromptOutput,
+  AiTopicsOutput,
   AiScriptOutput,
   AiTidyOutput,
   AiProvider as AiProviderId,
@@ -27,6 +28,7 @@ export type OrganizeResult =
   | { format: 'flow' | 'plan'; output: AiFlowOutput; usage: AiUsage }
   | { format: 'script'; output: AiScriptOutput; usage: AiUsage }
   | { format: 'prompt'; output: AiPromptOutput; usage: AiUsage }
+  | { format: 'topics'; output: AiTopicsOutput; usage: AiUsage }
   | { format: 'tidy'; output: AiTidyOutput; usage: AiUsage };
 
 /** Estimativa antes de enviar. `costUsd` é `null` quando o preço do modelo não é conhecido. */
