@@ -1,4 +1,4 @@
-import { Navigate, useParams } from '@tanstack/react-router';
+import { Navigate, useNavigate, useParams } from '@tanstack/react-router';
 import { FlowCanvas } from '@trama/canvas';
 import type { FlowProject, Project } from '@trama/core';
 import { cn, Spinner } from '@trama/ui';
@@ -78,6 +78,7 @@ export function ProjectPage() {
 
 function ProjectBoard({ project, api }: { project: FlowProject; api: ProjectsApi }) {
   const { mediaFor, autosaveDelay, drive, driveCopyInterval } = useServices();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const [status, setStatus] = useState<SaveStatus>({ kind: 'saved', at: project.updatedAt });
   const [driveStatus, setDriveStatus] = useState<DriveCopyStatus>({ kind: 'idle' });
@@ -171,6 +172,9 @@ function ProjectBoard({ project, api }: { project: FlowProject; api: ProjectsApi
         flow={project.content}
         media={media}
         title={project.title}
+        onVoice={() =>
+          void navigate({ to: '/p/$projectId/falar', params: { projectId: project.id } })
+        }
         onFlowChange={(next) => {
           saver.current?.push(next);
           copier.current?.markDirty();
