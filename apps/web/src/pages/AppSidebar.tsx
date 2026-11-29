@@ -8,12 +8,9 @@ import {
 } from '@trama/core';
 import { cn, LogoMark } from '@trama/ui';
 import {
-  BoardIcon,
   CalendarIcon,
-  DocIcon,
   HomeIcon,
   PlusIcon,
-  ScriptIcon,
   SearchIcon,
   SettingsIcon,
   SignOutIcon,
@@ -21,11 +18,10 @@ import {
   SwitchIcon,
   TemplateIcon,
 } from '@trama/ui/icons';
-import { useEffect, useRef, useState, type ComponentType } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { projectKindIcons, type IconComponent as Icon } from './project-icons';
 import { SearchDialog } from './search/SearchDialog';
 import { useStartTemplate } from './use-start-template';
-
-type Icon = ComponentType<{ size?: number; strokeWidth?: number; 'aria-hidden'?: boolean }>;
 
 /** Uma linha da barra, como no Notion: 30 px, ícone de 18 px e texto de 14 px. */
 const row =
@@ -146,13 +142,6 @@ function NavLink({
   );
 }
 
-/** O ícone de cada tipo de projeto na barra. */
-const kindIcons: Record<'page' | 'flow' | 'script', Icon> = {
-  page: DocIcon,
-  flow: BoardIcon,
-  script: ScriptIcon,
-};
-
 const newLabels: Record<'page' | 'flow' | 'script', string> = {
   page: 'Nova página',
   flow: 'Novo fluxo',
@@ -178,7 +167,7 @@ function ProjectSection({
   const { available, creating, start } = useStartTemplate();
   const items = projects.items.filter((project) => project.kind === kind).slice(0, 8);
   if (items.length === 0 && kind !== 'page') return null;
-  const Glyph = kindIcons[kind];
+  const Glyph = projectKindIcons[kind];
   return (
     <section aria-label={title} className="group/section flex flex-col">
       <div className="flex h-7 items-center justify-between pr-1 pl-2">

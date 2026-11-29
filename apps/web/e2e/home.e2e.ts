@@ -1,5 +1,9 @@
 import { projectTemplates } from '@trama/core';
+import type { Page } from '@playwright/test';
 import { expect, test } from './support/fixtures';
+
+/** A seção "Todos os projetos": os nomes também aparecem nos cartões e na barra lateral. */
+const list = (page: Page) => page.getByRole('region', { name: 'Todos os projetos' });
 
 test.describe('tela Início: modelos', () => {
   test('mostra a saudação, os nove modelos e a lista vazia', async ({ page, api, signIn }) => {
@@ -86,7 +90,7 @@ test.describe('tela Início: recentes', () => {
     await expect(rows.nth(1)).toContainText('Segundo');
     await expect(rows.nth(2)).toContainText('Primeiro');
 
-    await page.getByRole('link', { name: 'Segundo' }).click();
+    await list(page).getByRole('link', { name: 'Segundo' }).click();
     await expect(page).toHaveURL(`/p/${second.id}`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Segundo');
   });
@@ -100,7 +104,7 @@ test.describe('tela Início: recentes', () => {
     await field.fill('Nome novo');
     await field.press('Enter');
 
-    await expect(page.getByRole('link', { name: 'Nome novo' })).toBeVisible();
+    await expect(list(page).getByRole('link', { name: 'Nome novo' })).toBeVisible();
     expect(api.callsTo('PATCH', `/projects/${project.id}`).map((call) => call.body)).toEqual([
       { title: 'Nome novo' },
     ]);
@@ -118,7 +122,7 @@ test.describe('tela Início: recentes', () => {
     await field.fill('Outro');
     await field.press('Escape');
 
-    await expect(page.getByRole('link', { name: 'Fica assim' })).toBeVisible();
+    await expect(list(page).getByRole('link', { name: 'Fica assim' })).toBeVisible();
     expect(api.callsTo('PATCH', `/projects/${project.id}`)).toHaveLength(0);
   });
 
@@ -146,7 +150,7 @@ test.describe('tela Início: recentes', () => {
     await expect(confirm).toContainText('não dá para desfazer');
     await confirm.getByRole('button', { name: 'Cancelar' }).click();
 
-    await expect(page.getByRole('link', { name: 'Para apagar' })).toBeVisible();
+    await expect(list(page).getByRole('link', { name: 'Para apagar' })).toBeVisible();
     expect(api.callsTo('DELETE', `/projects/${project.id}`)).toHaveLength(0);
   });
 
@@ -172,6 +176,6 @@ test.describe('tela Início: recentes', () => {
     await page.goto('/');
     await expect(page.getByRole('alert')).toContainText('Servidor indisponível.');
     await page.getByRole('button', { name: 'Tentar de novo' }).click();
-    await expect(page.getByRole('link', { name: 'Voltou' })).toBeVisible();
+    await expect(list(page).getByRole('link', { name: 'Voltou' })).toBeVisible();
   });
 });
