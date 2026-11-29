@@ -7,18 +7,15 @@ import {
   type ProjectSummary,
 } from '@trama/core';
 import { Alert, Button, cn, Spinner } from '@trama/ui';
-import { PencilIcon, TrashIcon } from '@trama/ui/icons';
-import { useEffect, useRef, useState } from 'react';
+import { ListIcon, PencilIcon, TrashIcon } from '@trama/ui/icons';
+import { useRef, useState } from 'react';
 import type { ProjectsApi } from '../api/projects-api';
 import { editedLabel } from './edited-label';
+import { projectKindIcons } from './project-icons';
+import type { ProjectList } from './use-project-list';
 
 /** Quantos projetos aparecem de início; o resto fica atrás de "Mostrar todos". */
 const VISIBLE = 10;
-
-type ListState =
-  | { state: 'loading' }
-  | { state: 'ready'; projects: ProjectSummary[] }
-  | { state: 'failed'; message: string };
 
 const messageOf = (error: unknown, fallback: string) =>
   error instanceof Error ? error.message : fallback;
@@ -26,37 +23,27 @@ const messageOf = (error: unknown, fallback: string) =>
 /** O mais recente primeiro, como a API devolve. */
 const byRecent = (a: ProjectSummary, b: ProjectSummary) => b.updatedAt.localeCompare(a.updatedAt);
 
+/** Os botões da linha aparecem ao passar o mouse (ou no foco), como no Notion; no celular, sempre. */
 const iconButton =
-  'inline-flex size-8 items-center justify-center rounded-control text-text-muted transition-colors hover:bg-hover hover:text-text-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-selection disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex size-7 items-center justify-center rounded-control text-text-muted opacity-0 transition-[opacity,background-color,color] group-hover/row:opacity-100 hover:bg-border hover:text-text-strong focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-selection disabled:cursor-not-allowed disabled:opacity-60 max-sm:opacity-100';
 
 /**
- * "Recentes" (tela 4): nome, tipo, status e quando foi editado, com renomear, mudar o
- * status e apagar (com confirmação) em cada linha.
+ * "Todos os projetos" (tela 4): nome com o ícone do tipo, tipo, status e quando foi editado,
+ * com renomear, mudar o status e apagar (com confirmação) em cada linha. A lista vem de
+ * `useProjectList`, a mesma dos cartões e da barra lateral.
  */
-export function RecentProjects({ api }: { api: ProjectsApi }) {
-  const [list, setList] = useState<ListState>({ state: 'loading' });
-  const [attempt, setAttempt] = useState(0);
+export function RecentProjects({
+  api,
+  list: { list, setList, retry },
+}: {
+  api: ProjectsApi;
+  list: ProjectList;
+}) {
   const [showAll, setShowAll] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    api.list().then(
-      (projects) => alive && setList({ state: 'ready', projects }),
-      (error: unknown) =>
-        alive &&
-        setList({
-          state: 'failed',
-          message: messageOf(error, 'Não deu para carregar os projetos.'),
-        }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [api, attempt]);
 
   const change = (updated: ProjectSummary) =>
     setList((current) =>
@@ -121,9 +108,10 @@ export function RecentProjects({ api }: { api: ProjectsApi }) {
   };
 
   return (
-    <section aria-labelledby="recentes" className="flex flex-col gap-4">
-      <h2 id="recentes" className="text-sm text-text-muted">
-        Recentes
+    <section aria-labelledby="todos" className="flex flex-col gap-3">
+      <h2 id="todos" className="flex items-center gap-2 text-[14px] font-medium text-text-muted">
+        <ListIcon size={14} aria-hidden />
+        Todos os projetos
       </h2>
 
       {actionError && <Alert tone="error">{actionError}</Alert>}
@@ -139,13 +127,7 @@ export function RecentProjects({ api }: { api: ProjectsApi }) {
           <Alert tone="error" className="self-stretch">
             {list.message}
           </Alert>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setList({ state: 'loading' });
-              setAttempt((n) => n + 1);
-            }}
-          >
+          <Button variant="secondary" onClick={retry}>
             Tentar de novo
           </Button>
         </div>
@@ -166,22 +148,22 @@ export function RecentProjects({ api }: { api: ProjectsApi }) {
 
       {list.state === 'ready' && list.projects.length > 0 && (
         <>
-          <table className="w-full table-fixed border-collapse text-left text-sm">
+          <table className="w-full table-fixed border-collapse text-left text-[14px]">
             <thead>
-              <tr className="border-b border-border-subtle text-[13px] font-normal text-text-muted">
-                <th scope="col" className="px-3 py-3 font-normal">
+              <tr className="border-b border-border-subtle text-[12px] text-text-muted">
+                <th scope="col" className="px-2 py-2 font-medium">
                   Nome
                 </th>
-                <th scope="col" className="hidden w-28 px-3 py-3 font-normal md:table-cell">
+                <th scope="col" className="hidden w-28 px-2 py-2 font-medium md:table-cell">
                   Tipo
                 </th>
-                <th scope="col" className="w-40 px-3 py-3 font-normal">
+                <th scope="col" className="w-28 px-2 py-2 font-medium sm:w-36">
                   Status
                 </th>
-                <th scope="col" className="hidden w-32 px-3 py-3 font-normal sm:table-cell">
+                <th scope="col" className="hidden w-28 px-2 py-2 font-medium sm:table-cell">
                   Editado
                 </th>
-                <th scope="col" className="w-20 px-3 py-3 font-normal">
+                <th scope="col" className="w-18 px-2 py-2 font-medium">
                   <span className="sr-only">Ações</span>
                 </th>
               </tr>
@@ -257,7 +239,7 @@ function ProjectRow({
   if (confirming) {
     return (
       <tr className={row}>
-        <td colSpan={5} className="px-3 py-3">
+        <td colSpan={5} className="px-2 py-3">
           <div
             role="group"
             aria-label={`Apagar ${project.title}`}
@@ -281,9 +263,22 @@ function ProjectRow({
     );
   }
 
+  const Glyph = projectKindIcons[project.kind];
+  const name =
+    'flex min-w-0 items-center gap-2 rounded-tag py-2 text-text-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-selection';
+  const label = (
+    <>
+      <Glyph size={16} strokeWidth={1.75} aria-hidden className="shrink-0 text-text-muted" />
+      <span className="truncate underline-offset-4 group-hover/name:underline">
+        {project.title}
+      </span>
+    </>
+  );
   return (
-    <tr className={cn(row, 'transition-colors hover:bg-hover/40', disabled && 'opacity-60')}>
-      <td className="px-3 py-1.5">
+    <tr
+      className={cn(row, 'group/row transition-colors hover:bg-hover/40', disabled && 'opacity-60')}
+    >
+      <td className="px-2 py-0.5">
         {renaming ? (
           <RenameField initial={project.title} onDone={onRename} onCancel={onCancelRename} />
         ) : project.kind === 'notebook' ? (
@@ -291,39 +286,44 @@ function ProjectRow({
             to="/estudos/$notebookId"
             params={{ notebookId: project.id }}
             title={project.title}
-            className="block truncate rounded-tag py-1.5 text-text-strong hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-selection"
+            className={cn(name, 'group/name')}
           >
-            {project.title}
+            {label}
           </Link>
         ) : (
           <Link
             to="/p/$projectId"
             params={{ projectId: project.id }}
             title={project.title}
-            className="block truncate rounded-tag py-1.5 text-text-strong hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-selection"
+            className={cn(name, 'group/name')}
           >
-            {project.title}
+            {label}
           </Link>
         )}
         {!renaming && (
-          <span className="block text-xs text-text-muted sm:hidden">
+          <span className="block pb-1.5 pl-6 text-xs text-text-muted sm:hidden">
             {editedLabel(project.updatedAt)}
           </span>
         )}
       </td>
-      <td className="hidden px-3 py-1.5 text-text-muted md:table-cell">
+      <td className="hidden px-2 py-0.5 text-text-muted md:table-cell">
         {projectKindLabels[project.kind]}
       </td>
-      <td className="px-3 py-1.5">
+      <td className="px-2 py-0.5">
         <select
           aria-label={`Status de ${project.title}`}
           value={project.status}
           disabled={disabled}
           onChange={(event) => onStatus(projectStatusSchema.parse(event.target.value))}
+          // Um selo, como a propriedade "Status" do Notion: verde quando concluído.
           className={cn(
-            'h-8 w-full rounded-control border border-transparent bg-transparent px-2 text-[13px] transition-colors',
-            'hover:border-border hover:bg-hover focus-visible:outline-2 focus-visible:outline-selection',
-            project.status === 'done' ? 'text-done-text' : 'text-text-muted',
+            'h-6 max-w-full cursor-pointer appearance-none rounded-full px-2.5 text-[12px] font-medium transition-colors',
+            'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-selection disabled:cursor-not-allowed',
+            project.status === 'done'
+              ? 'bg-done-surface text-done-text'
+              : project.status === 'in_progress'
+                ? 'bg-border text-text-strong hover:bg-hover'
+                : 'bg-hover text-text-muted hover:bg-border',
           )}
         >
           {projectStatusSchema.options.map((status) => (
@@ -333,10 +333,10 @@ function ProjectRow({
           ))}
         </select>
       </td>
-      <td className="hidden px-3 py-1.5 text-text-muted sm:table-cell">
+      <td className="hidden px-2 py-0.5 text-[13px] text-text-muted sm:table-cell">
         <time dateTime={project.updatedAt}>{editedLabel(project.updatedAt)}</time>
       </td>
-      <td className="px-3 py-1.5">
+      <td className="px-2 py-0.5">
         <div className="flex justify-end gap-0.5">
           <button
             type="button"

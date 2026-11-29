@@ -177,7 +177,11 @@ test.describe('projeto aberto no quadro (/p/<id>)', () => {
     await page.getByRole('link', { name: 'Trama, página inicial' }).click();
 
     await expect(page).toHaveURL('/');
-    await expect(page.getByRole('link', { name: 'Minha aula' })).toBeVisible();
+    await expect(
+      page
+        .getByRole('region', { name: 'Todos os projetos' })
+        .getByRole('link', { name: 'Minha aula' }),
+    ).toBeVisible();
   });
 
   test('soltar a nota numa moldura grava a moldura; tirar de lá grava solta', async ({

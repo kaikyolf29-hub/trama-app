@@ -66,6 +66,10 @@ function renderHome(
   return { fake, history, view };
 }
 
+/** A seção "Todos os projetos": os nomes também aparecem nos cartões e na barra lateral. */
+const list = () => within(screen.getByRole('region', { name: 'Todos os projetos' }));
+/** A mesma seção, esperando a tela abrir. */
+const inList = async () => within(await screen.findByRole('region', { name: 'Todos os projetos' }));
 const rows = () => screen.getAllByRole('row').slice(1);
 const rowOf = (title: string) => {
   const row = rows().find((candidate) => within(candidate).queryByText(title));
@@ -158,7 +162,7 @@ describe('Início: recentes', () => {
       project(2, { title: 'Roteiro do episódio', status: 'done' }, 60 * 24 * 3),
       project(3, { title: 'Ideia do jogo' }, 1),
     ]);
-    expect(await screen.findByText('Aula de edição')).toBeDefined();
+    expect(await (await inList()).findByText('Aula de edição')).toBeDefined();
     expect(rows().map((row) => within(row).getByRole('link').textContent)).toEqual([
       'Ideia do jogo',
       'Aula de edição',
@@ -181,7 +185,7 @@ describe('Início: recentes', () => {
   it('roteiro criado pela IA aparece na lista com o tipo e abre pelo nome', async () => {
     const script = { ...project(2, { title: 'O gato sem memória' }), kind: 'script' };
     renderHome([project(1, { title: 'Aula de edição' }, 5), script as unknown as FlowProject]);
-    await screen.findByText('O gato sem memória');
+    await (await inList()).findByText('O gato sem memória');
     const row = rowOf('O gato sem memória');
     expect(within(row).getByText('Roteiro')).toBeDefined();
     expect(within(row).getByRole('link', { name: 'O gato sem memória' }).getAttribute('href')).toBe(
@@ -189,9 +193,23 @@ describe('Início: recentes', () => {
     );
   });
 
+  it('"Visitados recentemente" mostra os seis mais recentes em cartões; a barra lista os fluxos', async () => {
+    renderHome(Array.from({ length: 8 }, (_, i) => project(i + 1)));
+    const cards = within(await screen.findByRole('region', { name: 'Visitados recentemente' }));
+    const links = cards.getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual(
+      [1, 2, 3, 4, 5, 6].map((n) => `Projeto ${n}Fluxo · há ${n} min`),
+    );
+    expect(links[0]?.getAttribute('href')).toBe(`/p/${project(1).id}`);
+    const flows = within(screen.getByRole('region', { name: 'Fluxos' }));
+    expect(flows.getAllByRole('link').map((link) => link.textContent)).toEqual(
+      [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `Projeto ${n}`),
+    );
+  });
+
   it('abre o projeto pelo nome', async () => {
     const { history } = renderHome([project(1, { title: 'Aula de edição' })]);
-    fireEvent.click(await screen.findByRole('link', { name: 'Aula de edição' }));
+    fireEvent.click(await (await inList()).findByRole('link', { name: 'Aula de edição' }));
     await waitFor(() => expect(history.location.pathname).toBe(`/p/${project(1).id}`));
     expect(await screen.findByRole('heading', { name: 'Aula de edição' })).toBeDefined();
   });
@@ -200,6 +218,7 @@ describe('Início: recentes', () => {
     renderHome();
     expect(await screen.findByText(/Nenhum projeto ainda/)).toBeDefined();
     expect(screen.getByRole('link', { name: /fluxo de vídeo de exemplo/ })).toBeDefined();
+    expect(screen.queryByRole('region', { name: 'Visitados recentemente' })).toBeNull();
   });
 
   it('mostra o carregando e depois o erro, com "Tentar de novo"', async () => {
@@ -208,13 +227,13 @@ describe('Início: recentes', () => {
     renderHome([], undefined, fake);
     expect(await screen.findByText('Sem conexão com o Trama.')).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
-    expect(await screen.findByText('Aula de edição')).toBeDefined();
+    expect(await (await inList()).findByText('Aula de edição')).toBeDefined();
     expect(screen.queryByText('Sem conexão com o Trama.')).toBeNull();
   });
 
   it('só mostra os dez mais recentes, e "Mostrar todos" abre o resto', async () => {
     renderHome(Array.from({ length: 12 }, (_, i) => project(i + 1)));
-    await screen.findByText('Projeto 1');
+    await (await inList()).findByText('Projeto 1');
     expect(rows()).toHaveLength(10);
     fireEvent.click(screen.getByRole('button', { name: 'Mostrar todos (12)' }));
     expect(rows()).toHaveLength(12);
@@ -225,12 +244,12 @@ describe('Início: recentes', () => {
 describe('Início: renomear, status e apagar', () => {
   it('renomeia com Enter, guarda o novo nome e sobe a linha para o alto', async () => {
     const { fake } = renderHome([project(1, { title: 'Antigo' }, 5), project(2, {}, 1)]);
-    await screen.findByText('Antigo');
+    await (await inList()).findByText('Antigo');
     fireEvent.click(screen.getByRole('button', { name: 'Renomear Antigo' }));
     const field = screen.getByRole('textbox', { name: 'Novo nome' });
     fireEvent.change(field, { target: { value: '  Novo nome  ' } });
     fireEvent.keyDown(field, { key: 'Enter' });
-    await screen.findByText('Novo nome');
+    await (await inList()).findByText('Novo nome');
     expect(fake.update).toHaveBeenCalledWith(project(1).id, { title: 'Novo nome' });
     expect(within(rows()[0] as HTMLElement).getByText('Novo nome')).toBeDefined();
     expect(screen.queryByRole('textbox', { name: 'Novo nome' })).toBeNull();
@@ -238,7 +257,7 @@ describe('Início: renomear, status e apagar', () => {
 
   it('sair do campo também confirma; Esc, nome igual ou em branco cancelam', async () => {
     const { fake } = renderHome([project(1, { title: 'Antigo' })]);
-    await screen.findByText('Antigo');
+    await (await inList()).findByText('Antigo');
 
     fireEvent.click(screen.getByRole('button', { name: 'Renomear Antigo' }));
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Novo nome' }), { key: 'Escape' });
@@ -258,7 +277,7 @@ describe('Início: renomear, status e apagar', () => {
     const field = screen.getByRole('textbox', { name: 'Novo nome' });
     fireEvent.change(field, { target: { value: 'Pelo blur' } });
     fireEvent.blur(field);
-    await screen.findByText('Pelo blur');
+    await (await inList()).findByText('Pelo blur');
     expect(fake.update).toHaveBeenCalledTimes(1);
   });
 
@@ -280,7 +299,7 @@ describe('Início: renomear, status e apagar', () => {
 
   it('erro ao renomear ou mudar o status aparece e o nome antigo fica', async () => {
     const { fake } = renderHome([project(1, { title: 'Aula' })]);
-    await screen.findByText('Aula');
+    await (await inList()).findByText('Aula');
     fake.failNext('update', 'Sem conexão com o Trama.');
     fireEvent.change(screen.getByRole('combobox', { name: 'Status de Aula' }), {
       target: { value: 'done' },
@@ -294,7 +313,7 @@ describe('Início: renomear, status e apagar', () => {
 
   it('apagar pede confirmação: cancelar mantém, confirmar remove', async () => {
     const { fake } = renderHome([project(1, { title: 'Aula' }), project(2, { title: 'Roteiro' })]);
-    await screen.findByText('Aula');
+    await (await inList()).findByText('Aula');
 
     fireEvent.click(screen.getByRole('button', { name: 'Apagar Aula' }));
     const confirm = screen.getByRole('group', { name: 'Apagar Aula' });
@@ -302,7 +321,7 @@ describe('Início: renomear, status e apagar', () => {
     expect(fake.remove).not.toHaveBeenCalled();
     fireEvent.click(within(confirm).getByRole('button', { name: 'Cancelar' }));
     expect(screen.queryByRole('group', { name: 'Apagar Aula' })).toBeNull();
-    expect(screen.getByText('Aula')).toBeDefined();
+    expect(list().getByText('Aula')).toBeDefined();
     expect(fake.remove).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Apagar Aula' }));
@@ -314,12 +333,12 @@ describe('Início: renomear, status e apagar', () => {
     await waitFor(() => expect(screen.queryByText('Aula')).toBeNull());
     expect(fake.remove).toHaveBeenCalledWith(project(1).id);
     expect(fake.projects.has(project(1).id)).toBe(false);
-    expect(screen.getByText('Roteiro')).toBeDefined();
+    expect(list().getByText('Roteiro')).toBeDefined();
   });
 
   it('se apagar falha, avisa e a confirmação continua aberta', async () => {
     const { fake } = renderHome([project(1, { title: 'Aula' })]);
-    await screen.findByText('Aula');
+    await (await inList()).findByText('Aula');
     fake.failNext('remove', 'Sem conexão com o Trama.');
     fireEvent.click(screen.getByRole('button', { name: 'Apagar Aula' }));
     fireEvent.click(
